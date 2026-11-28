@@ -31,4 +31,23 @@
     <string name="action_checking">Проверяю…</string>
     <string name="action_check">Проверить</string>
     <string name="dashboard_check_result">%1$d мс · %2$s</string>
+    <string name="settings_title">Настройки</string>
+    <string name="section_look">Оформление</string>
+    <string name="section_autostart">Автозапуск</string>
+    <string name="section_tunnel">Туннель и сеть</string>
+    <string name="section_power">Питание</string>
+    <string name="section_data">Данные и копия</string>
+    <string name="section_network">Инструменты сети</string>
+    <string name="section_updates">Обновления</string>
+    <string name="section_diag">Диагностика и журнал</string>
+    <string name="section_about">О программе</string>
+    <string name="hub_look">Тема, акцент, AMOLED</string>
+    <string name="hub_autostart">При загрузке и открытии приложения</string>
+    <string name="hub_tunnel">DNS, IPv6, списки приложений, сторож</string>
+    <string name="hub_power">Фон, батарея, автозапуск в системе</string>
+    <string name="hub_data">Хранилище, резервная копия</string>
+    <string name="hub_network">Проверка сайта, профили, домены, списки</string>
+    <string name="hub_updates">Версия, компоненты, автопроверка</string>
+    <string name="hub_diag">Проверки и лог приложения</string>
+    <string name="hub_about">Версия, ссылки, поддержка</string>
 </resources>

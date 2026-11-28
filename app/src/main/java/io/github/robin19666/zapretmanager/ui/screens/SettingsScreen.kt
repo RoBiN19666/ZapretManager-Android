@@ -104,6 +104,7 @@ import io.github.robin19666.zapretmanager.core.LogExport
 import io.github.robin19666.zapretmanager.core.Schedule
 import io.github.robin19666.zapretmanager.ui.screens.settings.AutostartCard
 import io.github.robin19666.zapretmanager.ui.screens.settings.AppearanceCard
+import androidx.compose.ui.res.stringResource
 
 private data class AppEntry(
     val packageName: String,
@@ -121,17 +122,19 @@ private const val SEC_UPDATES = "updates"
 private const val SEC_DIAG = "diag"
 private const val SEC_ABOUT = "about"
 
-private val SECTION_TITLES = mapOf(
-    SEC_LOOK to "Оформление",
-    SEC_AUTOSTART to "Автозапуск",
-    SEC_TUNNEL to "Туннель и сеть",
-    SEC_POWER to "Питание",
-    SEC_DATA to "Данные и копия",
-    SEC_NETWORK to "Инструменты сети",
-    SEC_UPDATES to "Обновления",
-    SEC_DIAG to "Диагностика и журнал",
-    SEC_ABOUT to "О программе",
-)
+@Composable
+private fun sectionTitle(section: String?): String = when (section) {
+    SEC_LOOK -> stringResource(R.string.section_look)
+    SEC_AUTOSTART -> stringResource(R.string.section_autostart)
+    SEC_TUNNEL -> stringResource(R.string.section_tunnel)
+    SEC_POWER -> stringResource(R.string.section_power)
+    SEC_DATA -> stringResource(R.string.section_data)
+    SEC_NETWORK -> stringResource(R.string.section_network)
+    SEC_UPDATES -> stringResource(R.string.section_updates)
+    SEC_DIAG -> stringResource(R.string.section_diag)
+    SEC_ABOUT -> stringResource(R.string.section_about)
+    else -> stringResource(R.string.settings_title)
+}
 
 @Composable
 fun SettingsScreen(
@@ -209,7 +212,7 @@ fun SettingsScreen(
     // компоненты и кнопки проверки. Показываем его без вложенного заголовка.
     if (section == SEC_UPDATES) {
         Column(Modifier.fillMaxSize()) {
-            SettingsPageHeader(SECTION_TITLES[SEC_UPDATES] ?: "Обновления") { onSectionChange(null) }
+            SettingsPageHeader(sectionTitle(SEC_UPDATES)) { onSectionChange(null) }
             UpdatesScreen(vm = vm, state = updates, modifier = Modifier.weight(1f), showHeader = false)
         }
         return
@@ -219,7 +222,7 @@ fun SettingsScreen(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp + LocalTopBarInset.current, bottom = 16.dp + LocalNavBarInset.current),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item { SettingsPageHeader(SECTION_TITLES[section] ?: "Настройки") { onSectionChange(null) } }
+        item { SettingsPageHeader(sectionTitle(section)) { onSectionChange(null) } }
 
         if (section == SEC_LOOK) {
         item { AppearanceCard(settings, vm) }
@@ -898,15 +901,15 @@ internal val ACCENT_PALETTE = listOf(
 @Composable
 private fun SettingsHub(onOpen: (String) -> Unit) {
     val rows = listOf(
-        Triple(SEC_LOOK, "Оформление", "Тема, акцент, AMOLED"),
-        Triple(SEC_AUTOSTART, "Автозапуск", "При загрузке и открытии приложения"),
-        Triple(SEC_TUNNEL, "Туннель и сеть", "DNS, IPv6, списки приложений, сторож"),
-        Triple(SEC_POWER, "Питание", "Фон, батарея, автозапуск в системе"),
-        Triple(SEC_DATA, "Данные и копия", "Хранилище, резервная копия"),
-        Triple(SEC_NETWORK, "Инструменты сети", "Проверка сайта, профили, домены, списки"),
-        Triple(SEC_UPDATES, "Обновления", "Версия, компоненты, автопроверка"),
-        Triple(SEC_DIAG, "Диагностика и журнал", "Проверки и лог приложения"),
-        Triple(SEC_ABOUT, "О программе", "Версия, ссылки, поддержка"),
+        Triple(SEC_LOOK, stringResource(R.string.section_look), stringResource(R.string.hub_look)),
+        Triple(SEC_AUTOSTART, stringResource(R.string.section_autostart), stringResource(R.string.hub_autostart)),
+        Triple(SEC_TUNNEL, stringResource(R.string.section_tunnel), stringResource(R.string.hub_tunnel)),
+        Triple(SEC_POWER, stringResource(R.string.section_power), stringResource(R.string.hub_power)),
+        Triple(SEC_DATA, stringResource(R.string.section_data), stringResource(R.string.hub_data)),
+        Triple(SEC_NETWORK, stringResource(R.string.section_network), stringResource(R.string.hub_network)),
+        Triple(SEC_UPDATES, stringResource(R.string.section_updates), stringResource(R.string.hub_updates)),
+        Triple(SEC_DIAG, stringResource(R.string.section_diag), stringResource(R.string.hub_diag)),
+        Triple(SEC_ABOUT, stringResource(R.string.section_about), stringResource(R.string.hub_about)),
     )
     LazyColumn(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp + LocalTopBarInset.current, bottom = 16.dp + LocalNavBarInset.current),
