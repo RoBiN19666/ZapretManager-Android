@@ -61,6 +61,8 @@ import io.github.robin19666.zapretmanager.ui.toast
 import io.github.robin19666.zapretmanager.ui.theme.ZmColors
 import io.github.robin19666.zapretmanager.ui.LocalNavBarInset
 import io.github.robin19666.zapretmanager.ui.LocalTopBarInset
+import androidx.compose.ui.res.stringResource
+import io.github.robin19666.zapretmanager.R
 
 @Composable
 fun StrategiesScreen(
@@ -103,14 +105,14 @@ fun StrategiesScreen(
         if (testState.running) {
             StrategyTester.cancel()
         } else if (tuningActive) {
-            context.toast("Сначала завершите автоподбор параметров")
+            context.toast(context.getString(R.string.strat_finish_tuning))
         } else {
             val consent = VpnService.prepare(context)
             if (consent != null) {
                 runCatching {
                     context.startActivity(consent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 }
-                context.toast("Разрешите VPN и повторите тест")
+                context.toast(context.getString(R.string.strat_vpn_retry))
             } else {
                 StrategyTester.start(context, strategies)
             }
@@ -122,16 +124,16 @@ fun StrategiesScreen(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         item {
-            Text("Стратегии ускорения", style = MaterialTheme.typography.headlineSmall)
+            Text(stringResource(R.string.strat_title), style = MaterialTheme.typography.headlineSmall)
         }
 
         item {
             ZmCard {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("Тест стратегий", style = MaterialTheme.typography.titleMedium)
+                        Text(stringResource(R.string.strat_test_title), style = MaterialTheme.typography.titleMedium)
                         Text(
-                            "Каждая стратегия проверяется на живом туннеле: YouTube, Discord, Telegram, Cloudflare",
+                            stringResource(R.string.strat_test_hint),
                             fontSize = 11.sp,
                             color = ZmColors.textSecondary,
                         )
@@ -144,7 +146,7 @@ fun StrategiesScreen(
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Text(
-                        "${testState.current} из ${testState.total}: ${testState.currentTitle}",
+                        stringResource(R.string.strat_progress, testState.current, testState.total, testState.currentTitle),
                         fontSize = 11.sp,
                         color = ZmColors.textSecondary,
                     )
@@ -152,12 +154,12 @@ fun StrategiesScreen(
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     PrimaryButton(
-                        text = if (testState.running) "Остановить" else "Проверить ${strategies.size}",
+                        text = if (testState.running) stringResource(R.string.strat_stop) else stringResource(R.string.strat_check_count, strategies.size),
                         modifier = Modifier.weight(1f),
                         enabled = testState.running || (strategies.isNotEmpty() && !tuningActive),
                     ) { startOrCancelTest() }
                     GhostButton(
-                        text = "Лучшую",
+                        text = stringResource(R.string.strat_best),
                         modifier = Modifier.weight(1f),
                         enabled = !testState.running && testState.best != null,
                     ) {
@@ -167,9 +169,9 @@ fun StrategiesScreen(
                         if (best != null) {
                             context.toast(
                                 if (profile != null) {
-                                    "«${best.title}» запомнена для «$profile»"
+                                    context.getString(R.string.strat_best_saved_profile, best.title, profile)
                                 } else {
-                                    "Выбрана «${best.title}» (${best.summary})"
+                                    context.getString(R.string.strat_best_selected, best.title, best.summary)
                                 },
                             )
                         }
@@ -177,7 +179,7 @@ fun StrategiesScreen(
                 }
                 Spacer(Modifier.height(8.dp))
                 GhostButton(
-                    text = "Глубокий автоподбор параметров",
+                    text = stringResource(R.string.strat_deep_tune),
                     modifier = Modifier.fillMaxWidth(),
                     enabled = !testState.running && !tuningActive,
                 ) { onOpenAutotune() }
@@ -215,7 +217,7 @@ fun StrategiesScreen(
 
         item {
             ZmCard {
-                SectionTitle("Источники (${strategies.size})")
+                SectionTitle(stringResource(R.string.strat_sources, strategies.size))
                 Text(
                     counts.entries.sortedByDescending { it.value }
                         .joinToString("  ·  ") { "${it.key}: ${it.value}" },
@@ -224,24 +226,23 @@ fun StrategiesScreen(
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "Встроенные наборы, авторские из byedpi, список ByeByeDPI и свои стратегии — " +
-                        "все они доступны для теста и автоподбора.",
+                    stringResource(R.string.strat_sources_hint),
                     fontSize = 11.sp,
                     color = ZmColors.textSecondary,
                 )
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    GhostButton("Импорт стратегий", modifier = Modifier.weight(1f)) {
+                    GhostButton(stringResource(R.string.strat_import), modifier = Modifier.weight(1f)) {
                         showImport = true
                     }
                     GhostButton(
-                        "Очистить свои",
+                        stringResource(R.string.strat_clear_own),
                         modifier = Modifier.weight(1f),
                         enabled = (counts["свои"] ?: 0) > 0,
                     ) {
                         Strategies.clearImported(context)
                         vm.refreshStrategies()
-                        context.toast("Свой список очищен")
+                        context.toast(context.getString(R.string.strat_own_cleared))
                     }
                 }
             }
@@ -251,7 +252,7 @@ fun StrategiesScreen(
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
-                label = { Text("Поиск") },
+                label = { Text(stringResource(R.string.strat_search)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
                 colors = OutlinedTextFieldDefaults.colors(
@@ -263,7 +264,7 @@ fun StrategiesScreen(
 
         item {
             ZmCard {
-                SectionTitle("Свои аргументы")
+                SectionTitle(stringResource(R.string.strat_custom_args))
                 OutlinedTextField(
                     value = customArgs,
                     onValueChange = { customArgs = it },
@@ -278,20 +279,20 @@ fun StrategiesScreen(
                 )
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PrimaryButton("Применить", modifier = Modifier.weight(1f)) {
+                    PrimaryButton(stringResource(R.string.strat_apply), modifier = Modifier.weight(1f)) {
                         vm.setCustomArgs(customArgs.trim())
                         context.toast(
-                            if (customArgs.isBlank()) "Свои аргументы отключены" else "Аргументы применены",
+                            if (customArgs.isBlank()) context.getString(R.string.strat_args_off) else context.getString(R.string.strat_args_applied),
                         )
                     }
-                    GhostButton("Сбросить", modifier = Modifier.weight(1f)) {
+                    GhostButton(stringResource(R.string.strat_reset), modifier = Modifier.weight(1f)) {
                         customArgs = ""
                         vm.setCustomArgs("")
                     }
                 }
                 Spacer(Modifier.height(8.dp))
                 GhostButton(
-                    text = "Сохранить как конфигурацию…",
+                    text = stringResource(R.string.strat_save_as_preset),
                     modifier = Modifier.fillMaxWidth(),
                     enabled = customArgs.isNotBlank(),
                 ) {
@@ -299,14 +300,14 @@ fun StrategiesScreen(
                     showSavePreset = true
                 }
                 Text(
-                    "Если поле заполнено, аргументы стратегии игнорируются. {sni} подставляется автоматически.",
+                    stringResource(R.string.strat_args_hint),
                     fontSize = 11.sp,
                     color = ZmColors.textSecondary,
                     modifier = Modifier.padding(top = 6.dp),
                 )
                 Spacer(Modifier.height(8.dp))
                 GhostButton(
-                    text = "Запомнить для этой сети",
+                    text = stringResource(R.string.strat_remember_network),
                     modifier = Modifier.fillMaxWidth(),
                     enabled = settings.customArgs.isNotBlank(),
                 ) {
@@ -316,7 +317,7 @@ fun StrategiesScreen(
                         customArgs = settings.customArgs,
                     )
                     context.toast(
-                        if (profile != null) "Запомнено для «${profile.label}»" else "Сеть не определена",
+                        if (profile != null) context.getString(R.string.strat_remembered, profile.label) else context.getString(R.string.strat_no_network),
                     )
                 }
             }
@@ -324,11 +325,10 @@ fun StrategiesScreen(
 
         item {
             ZmCard {
-                SectionTitle("Мои конфигурации (${presets.size})")
+                SectionTitle(stringResource(R.string.strat_my_configs, presets.size))
                 if (presets.isEmpty()) {
                     Text(
-                        "Пока пусто. Введите аргументы выше и нажмите «Сохранить как конфигурацию…» — " +
-                            "конфигурация получит имя, её можно будет применить или удалить.",
+                        stringResource(R.string.strat_presets_empty),
                         fontSize = 11.sp,
                         color = ZmColors.textSecondary,
                     )
@@ -340,7 +340,7 @@ fun StrategiesScreen(
                                 .fillMaxWidth()
                                 .clickable {
                                     vm.selectStrategy(preset.id)
-                                    context.toast("Применено: ${preset.name}")
+                                    context.toast(context.getString(R.string.strat_applied_preset, preset.name))
                                 }
                                 .padding(vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -368,18 +368,18 @@ fun StrategiesScreen(
                                     vm.selectStrategy("general")
                                 }
                                 refreshPresets()
-                                context.toast("Удалено: ${preset.name}")
+                                context.toast(context.getString(R.string.strat_deleted_preset, preset.name))
                             }) {
                                 Icon(
                                     Icons.Rounded.DeleteOutline,
-                                    contentDescription = "Удалить «${preset.name}»",
+                                    contentDescription = stringResource(R.string.strat_delete_preset, preset.name),
                                     tint = ZmColors.textSecondary,
                                 )
                             }
                         }
                     }
                     Text(
-                        "Нажмите на запись, чтобы применить её к ускорению.",
+                        stringResource(R.string.strat_tap_to_apply),
                         fontSize = 10.sp,
                         color = ZmColors.textSecondary,
                         modifier = Modifier.padding(top = 6.dp),
@@ -388,7 +388,7 @@ fun StrategiesScreen(
             }
         }
 
-        item { SectionTitle("Доступные стратегии (${filtered.size})") }
+        item { SectionTitle(stringResource(R.string.strat_available, filtered.size)) }
 
         items(filtered, key = { it.id }) { strategy ->
             val selected = strategy.id == settings.strategyId && settings.customArgs.isBlank()
@@ -428,7 +428,7 @@ fun StrategiesScreen(
                 if (strategy.origin != "builtin") {
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        "источник: ${Strategies.originLabel(strategy.origin)}",
+                        stringResource(R.string.strat_origin, Strategies.originLabel(strategy.origin)),
                         fontSize = 10.sp,
                         color = ZmColors.accent,
                         fontWeight = FontWeight.Medium,
@@ -440,7 +440,7 @@ fun StrategiesScreen(
         if (filtered.isEmpty()) {
             item {
                 ZmCard {
-                    Text("Ничего не найдено", color = ZmColors.textSecondary)
+                    Text(stringResource(R.string.strat_nothing_found), color = ZmColors.textSecondary)
                 }
             }
         }
@@ -458,10 +458,9 @@ fun StrategiesScreen(
                 if (io.github.robin19666.zapretmanager.ui.theme.LocalNewYear.current) {
                     io.github.robin19666.zapretmanager.ui.NewYearGarland(compact = true)
                 }
-                Text("Свои стратегии", style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.strat_own_strategies), style = MaterialTheme.typography.titleMedium)
                 Text(
-                    "По одной строке на стратегию: аргументы byedpi, начинающиеся с «-». " +
-                        "Например: -o1 -a1 -r-5+se",
+                    stringResource(R.string.strat_own_hint),
                     fontSize = 11.sp,
                     color = ZmColors.textSecondary,
                     modifier = Modifier.padding(vertical = 6.dp),
@@ -480,18 +479,18 @@ fun StrategiesScreen(
                     ),
                 )
                 Spacer(Modifier.height(10.dp))
-                PrimaryButton("Импортировать", modifier = Modifier.fillMaxWidth()) {
+                PrimaryButton(stringResource(R.string.strat_import_action), modifier = Modifier.fillMaxWidth()) {
                     runCatching { Strategies.saveImported(context, importText) }
                         .onSuccess { count ->
                             vm.refreshStrategies()
                             importText = ""
                             showImport = false
-                            context.toast("Добавлено стратегий: $count")
+                            context.toast(context.getString(R.string.strat_import_added, count))
                         }
-                        .onFailure { context.toast(it.message ?: "Не удалось импортировать") }
+                        .onFailure { context.toast(it.message ?: context.getString(R.string.strat_import_failed)) }
                 }
                 Spacer(Modifier.height(6.dp))
-                GhostButton("Отмена", modifier = Modifier.fillMaxWidth()) { showImport = false }
+                GhostButton(stringResource(R.string.strat_cancel), modifier = Modifier.fillMaxWidth()) { showImport = false }
             }
         }
     }
@@ -507,7 +506,7 @@ fun StrategiesScreen(
                 if (io.github.robin19666.zapretmanager.ui.theme.LocalNewYear.current) {
                     io.github.robin19666.zapretmanager.ui.NewYearGarland(compact = true)
                 }
-                Text("Сохранить конфигурацию", style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.strat_save_config), style = MaterialTheme.typography.titleMedium)
                 Text(
                     customArgs.trim(),
                     fontFamily = FontFamily.Monospace,
@@ -518,7 +517,7 @@ fun StrategiesScreen(
                 OutlinedTextField(
                     value = presetName,
                     onValueChange = { presetName = it },
-                    label = { Text("Имя конфигурации", fontSize = 12.sp) },
+                    label = { Text(stringResource(R.string.strat_config_name), fontSize = 12.sp) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                     colors = OutlinedTextFieldDefaults.colors(
@@ -527,25 +526,24 @@ fun StrategiesScreen(
                     ),
                 )
                 Text(
-                    "Например: «Дом, вечер» или «МТС — YouTube». Если имя уже есть, " +
-                        "аргументы обновятся у существующей конфигурации.",
+                    stringResource(R.string.strat_config_hint),
                     fontSize = 10.sp,
                     color = ZmColors.textSecondary,
                     modifier = Modifier.padding(top = 4.dp),
                 )
                 Spacer(Modifier.height(10.dp))
-                PrimaryButton("Сохранить", modifier = Modifier.fillMaxWidth()) {
+                PrimaryButton(stringResource(R.string.strat_save), modifier = Modifier.fillMaxWidth()) {
                     val saved = CustomPresets.save(context, presetName, customArgs.trim())
                     if (saved == null) {
-                        context.toast("Не удалось сохранить: пустые аргументы")
+                        context.toast(context.getString(R.string.strat_save_empty))
                     } else {
                         refreshPresets()
                         showSavePreset = false
-                        context.toast("Сохранено: ${saved.name}")
+                        context.toast(context.getString(R.string.strat_saved, saved.name))
                     }
                 }
                 Spacer(Modifier.height(6.dp))
-                GhostButton("Отмена", modifier = Modifier.fillMaxWidth()) { showSavePreset = false }
+                GhostButton(stringResource(R.string.strat_cancel), modifier = Modifier.fillMaxWidth()) { showSavePreset = false }
             }
         }
     }
