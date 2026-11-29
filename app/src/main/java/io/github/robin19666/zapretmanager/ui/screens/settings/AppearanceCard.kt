@@ -29,7 +29,7 @@ import io.github.robin19666.zapretmanager.ui.SectionTitle
 import io.github.robin19666.zapretmanager.ui.SwitchRow
 import io.github.robin19666.zapretmanager.ui.ZmCard
 import io.github.robin19666.zapretmanager.ui.ZmViewModel
-import io.github.robin19666.zapretmanager.ui.screens.ACCENT_PALETTE
+import io.github.robin19666.zapretmanager.ui.screens.accentPalette
 import io.github.robin19666.zapretmanager.ui.theme.ZmColors
 
 /** Раздел «Оформление»: тема, цвет акцента, фон и AMOLED. */
@@ -63,7 +63,8 @@ internal fun AppearanceCard(settings: AppSettings, vm: ZmViewModel) {
                 .padding(vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            ACCENT_PALETTE.forEach { (value, label) ->
+            val palette = accentPalette()
+            palette.forEach { (value, label) ->
                 ColorDot(
                     color = Color(value),
                     label = label,
@@ -113,7 +114,8 @@ internal fun AppearanceCard(settings: AppSettings, vm: ZmViewModel) {
                     modifier = Modifier.padding(top = 2.dp),
                 )
             }
-            ACCENT_PALETTE.forEach { (value, label) ->
+            val palette = accentPalette()
+            palette.forEach { (value, label) ->
                 ColorDot(
                     color = Color(value),
                     label = label,

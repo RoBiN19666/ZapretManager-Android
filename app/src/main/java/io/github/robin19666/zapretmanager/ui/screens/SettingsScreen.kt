@@ -177,7 +177,7 @@ fun SettingsScreen(
             backupBusy = true
             scope.launch {
                 val report = io.github.robin19666.zapretmanager.core.Backup.import(context, uri)
-                backupMessage = report.summary + ". Перезапустите приложение, чтобы применить настройки."
+                backupMessage = report.summary + context.getString(R.string.set_restart_hint)
                 backupBusy = false
             }
         }
@@ -555,27 +555,30 @@ fun SettingsScreen(
         if (section == SEC_DIAG) {
         item {
             ZmCard {
-                SectionTitle("Диагностика")
-                PrimaryButton("Полная диагностика", modifier = Modifier.fillMaxWidth()) {
+                SectionTitle(stringResource(R.string.set_diag))
+                PrimaryButton(stringResource(R.string.set_full_diag), modifier = Modifier.fillMaxWidth()) {
                     onOpenDiagnostics()
                 }
                 Spacer(Modifier.height(10.dp))
                 KeyValueRow(
-                    "VPN-разрешение",
-                    if (vpnGranted) "выдано" else "не выдано",
+                    stringResource(R.string.set_vpn_perm),
+                    if (vpnGranted) stringResource(R.string.set_granted) else stringResource(R.string.set_denied),
                 )
                 KeyValueRow(
-                    "Установка APK",
-                    if (canInstall) "разрешена" else "запрещена",
+                    stringResource(R.string.set_apk_install),
+                    if (canInstall) stringResource(R.string.set_allowed) else stringResource(R.string.set_forbidden),
                 )
                 KeyValueRow("Android", "${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})")
                 KeyValueRow("ABI", Build.SUPPORTED_ABIS.joinToString(", "))
-                KeyValueRow("Движок byedpi", if (Native.ensureLoaded()) "загружен" else (Native.unavailableReason() ?: "нет"))
-                KeyValueRow("Движок Telegram", "в процессе :tg")
-                KeyValueRow("Версия", "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
+                KeyValueRow(
+                    stringResource(R.string.set_engine_byedpi),
+                    if (Native.ensureLoaded()) stringResource(R.string.set_loaded) else (Native.unavailableReason() ?: stringResource(R.string.set_none)),
+                )
+                KeyValueRow(stringResource(R.string.set_engine_tg), stringResource(R.string.set_tg_process))
+                KeyValueRow(stringResource(R.string.set_version), "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
                 Spacer(Modifier.height(10.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    GhostButton("Проверить снова", modifier = Modifier.weight(1f)) {
+                    GhostButton(stringResource(R.string.set_check_again), modifier = Modifier.weight(1f)) {
                         if (!vpnGranted) {
                             val intent = DpiEngine.prepareIntent(context)
                             if (intent != null) {
@@ -586,24 +589,24 @@ fun SettingsScreen(
                             runCatching { context.startActivity(UpdateManager.installPermissionIntent(context)) }
                         }
                     }
-                    GhostButton("Копировать", modifier = Modifier.weight(1f)) {
-                        context.copyToClipboard("Журнал", LogBus.exportText())
+                    GhostButton(stringResource(R.string.set_copy), modifier = Modifier.weight(1f)) {
+                        context.copyToClipboard(context.getString(R.string.set_log), LogBus.exportText())
                     }
-                    GhostButton("Сохранить в файл", modifier = Modifier.weight(1f)) {
+                    GhostButton(stringResource(R.string.set_save_to_file), modifier = Modifier.weight(1f)) {
                         runCatching {
                             val file = LogExport.write(context)
                             context.startActivity(
-                                Intent.createChooser(LogExport.shareIntent(context, file), "Журнал"),
+                                Intent.createChooser(LogExport.shareIntent(context, file), context.getString(R.string.set_log)),
                             )
                         }.onFailure {
-                            LogBus.w("Журнал", "Не удалось сохранить: ${it.message}")
+                            LogBus.w("Журнал", context.getString(R.string.set_save_failed, it.message))
                         }
                     }
                 }
                 if (!vpnGranted) {
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        "VPN-разрешение запрашивается при первом включении ускорения.",
+                        stringResource(R.string.set_vpn_hint),
                         fontSize = 11.sp,
                         color = ZmColors.textSecondary,
                     )
@@ -614,27 +617,27 @@ fun SettingsScreen(
         item {
             ZmCard {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Журнал", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                    Text(stringResource(R.string.set_log), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                     IconButton(onClick = { vm.clearLog() }) {
                         Icon(
                             Icons.Rounded.DeleteSweep,
-                            contentDescription = "Очистить журнал",
+                            contentDescription = stringResource(R.string.set_clear_log),
                             tint = ZmColors.textSecondary,
                         )
                     }
                     IconButton(onClick = {
                         val text = logs.takeLast(300).joinToString("\n") { "${it.tag}: ${it.message}" }
-                        context.copyToClipboard("Журнал", text)
+                        context.copyToClipboard(context.getString(R.string.set_log), text)
                     }) {
                         Icon(
                             Icons.Rounded.ContentCopy,
-                            contentDescription = "Копировать журнал",
+                            contentDescription = stringResource(R.string.set_copy_log),
                             tint = ZmColors.textSecondary,
                         )
                     }
                 }
                 if (logs.isEmpty()) {
-                    Text("Пока пусто", fontSize = 12.sp, color = ZmColors.textSecondary)
+                    Text(stringResource(R.string.set_empty), fontSize = 12.sp, color = ZmColors.textSecondary)
                 } else {
                     Column(
                         Modifier
@@ -668,7 +671,7 @@ fun SettingsScreen(
         if (section == SEC_ABOUT) {
         item {
             ZmCard {
-                SectionTitle("О программе")
+                SectionTitle(stringResource(R.string.set_about))
                 Image(
                     painter = painterResource(R.drawable.logo_wide),
                     contentDescription = "Zapret Manager",
@@ -678,19 +681,19 @@ fun SettingsScreen(
                     contentScale = ContentScale.Fit,
                 )
                 Spacer(Modifier.height(8.dp))
-                Text("Zapret Manager для Android", style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.set_about_title), style = MaterialTheme.typography.titleMedium)
                 Text(
-                    "byedpi + hev-socks5-tunnel и локальный MTProto-прокси. GPLv3-компоненты.",
+                    stringResource(R.string.set_about_desc),
                     fontSize = 11.sp,
                     color = ZmColors.textSecondary,
                     modifier = Modifier.padding(top = 2.dp),
                 )
                 Spacer(Modifier.height(10.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    GhostButton("Репозиторий", modifier = Modifier.weight(1f)) {
+                    GhostButton(stringResource(R.string.set_repo), modifier = Modifier.weight(1f)) {
                         context.openUrl("https://github.com/${BuildConfig.SELF_REPO}")
                     }
-                    GhostButton("Релизы", modifier = Modifier.weight(1f)) {
+                    GhostButton(stringResource(R.string.set_releases), modifier = Modifier.weight(1f)) {
                         context.openUrl("https://github.com/${BuildConfig.SELF_REPO}/releases")
                     }
                 }
@@ -705,18 +708,18 @@ fun SettingsScreen(
                 }
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    "Автор графической оболочки: RoBiN19666",
+                    stringResource(R.string.set_author),
                     fontSize = 12.sp,
                     color = ZmColors.textPrimary,
                 )
                 Text(
-                    "Если приложение оказалось полезным — можно поддержать автора.",
+                    stringResource(R.string.set_support),
                     fontSize = 11.sp,
                     color = ZmColors.textSecondary,
                 )
                 Spacer(Modifier.height(6.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("На хлебушек", fontSize = 11.sp, color = ZmColors.textSecondary)
+                    Text(stringResource(R.string.set_bread), fontSize = 11.sp, color = ZmColors.textSecondary)
                 }
                 Row(
                     // Низ по одной линии: воробушек и ёлка стоят на «земле».
@@ -758,13 +761,12 @@ fun SettingsScreen(
                 }
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    "Play Protect может ругаться на самоподписанный APK — это ложное срабатывание. " +
-                        "SHA-256 релиза лежит рядом с файлом.",
+                    stringResource(R.string.set_play_protect_note),
                     fontSize = 10.sp,
                     color = ZmColors.textSecondary,
                 )
                 Spacer(Modifier.height(6.dp))
-                GhostButton("Почему Play Protect ругается", modifier = Modifier.fillMaxWidth()) {
+                GhostButton(stringResource(R.string.set_why_play), modifier = Modifier.fillMaxWidth()) {
                     context.openUrl(
                         "https://github.com/${BuildConfig.SELF_REPO}/blob/main/docs/PLAY_PROTECT.md"
                     )
@@ -806,9 +808,9 @@ private fun AppPickerDialog(
             if (io.github.robin19666.zapretmanager.ui.theme.LocalNewYear.current) {
                 io.github.robin19666.zapretmanager.ui.NewYearGarland(compact = true)
             }
-            Text("Приложения", style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.set_apps), style = MaterialTheme.typography.titleMedium)
             Text(
-                "Отмечено: ${selected.size}",
+                stringResource(R.string.set_selected_count, selected.size),
                 fontSize = 11.sp,
                 color = ZmColors.textSecondary,
             )
@@ -817,7 +819,7 @@ private fun AppPickerDialog(
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
-                label = { Text("Поиск по названию или пакету") },
+                label = { Text(stringResource(R.string.set_search_apps)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
                 colors = OutlinedTextFieldDefaults.colors(
@@ -832,9 +834,9 @@ private fun AppPickerDialog(
                     app.packageName.contains(query, ignoreCase = true)
             }
             if (apps.isEmpty()) {
-                Text("Загрузка списка…", fontSize = 12.sp, color = ZmColors.textSecondary)
+                Text(stringResource(R.string.set_loading), fontSize = 12.sp, color = ZmColors.textSecondary)
             } else if (filtered.isEmpty()) {
-                Text("Ничего не найдено", fontSize = 12.sp, color = ZmColors.textSecondary)
+                Text(stringResource(R.string.set_nothing_found), fontSize = 12.sp, color = ZmColors.textSecondary)
             }
             LazyColumn(Modifier.heightIn(max = 400.dp)) {
                 items(filtered, key = { it.packageName }) { app ->
@@ -866,7 +868,7 @@ private fun AppPickerDialog(
                 }
             }
             Spacer(Modifier.height(8.dp))
-            PrimaryButton("Готово", modifier = Modifier.fillMaxWidth()) { onDismiss() }
+            PrimaryButton(stringResource(R.string.set_done), modifier = Modifier.fillMaxWidth()) { onDismiss() }
         }
     }
 }
@@ -889,15 +891,16 @@ private fun logTime(ms: Long): String =
     java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US).format(java.util.Date(ms))
 
 /** Палитра по градиенту: красный → жёлтый → зелёный → синий → розовый. */
-internal val ACCENT_PALETTE = listOf(
-    0xFFFF6B6B to "Красный",
-    0xFFFF9F43 to "Оранжевый",
-    0xFFFBBF24 to "Янтарный",
-    0xFF4ADE80 to "Зелёный",
-    0xFF31D0AA to "Бирюзовый",
-    0xFF4C8DFF to "Синий",
-    0xFFA78BFA to "Фиолетовый",
-    0xFFF472B6 to "Розовый",
+@Composable
+internal fun accentPalette(): List<Pair<Long, String>> = listOf(
+    0xFFFF6B6B to stringResource(R.string.color_red),
+    0xFFFF9F43 to stringResource(R.string.color_orange),
+    0xFFFBBF24 to stringResource(R.string.color_amber),
+    0xFF4ADE80 to stringResource(R.string.color_green),
+    0xFF31D0AA to stringResource(R.string.color_teal),
+    0xFF4C8DFF to stringResource(R.string.color_blue),
+    0xFFA78BFA to stringResource(R.string.color_purple),
+    0xFFF472B6 to stringResource(R.string.color_pink),
 )
 
 /** Меню «Ещё»: короткие подпункты, каждый открывает свою страницу настроек. */
@@ -920,7 +923,7 @@ private fun SettingsHub(onOpen: (String) -> Unit) {
     ) {
         item {
             Text(
-                "Ещё",
+                stringResource(R.string.set_more),
                 style = MaterialTheme.typography.headlineSmall,
                 modifier = Modifier.padding(bottom = 4.dp),
             )
@@ -967,7 +970,7 @@ private fun SettingsPageHeader(title: String, onBack: () -> Unit) {
         IconButton(onClick = onBack) {
             Icon(
                 Icons.AutoMirrored.Rounded.ArrowBack,
-                contentDescription = "Назад",
+                contentDescription = stringResource(R.string.set_back),
                 tint = ZmColors.textSecondary,
             )
         }
