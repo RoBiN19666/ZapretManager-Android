@@ -86,7 +86,7 @@ object Notifications {
         runCatching {
             val n = NotificationCompat.Builder(context, CH_UPDATES)
                 .setSmallIcon(R.drawable.ic_stat_lock)
-                .setContentTitle("Доступно обновление $version")
+                .setContentTitle(context.getString(R.string.notif_update_available, version))
                 .setContentText(text)
                 .setStyle(NotificationCompat.BigTextStyle().bigText(text))
                 .setAutoCancel(true)
@@ -102,12 +102,11 @@ object Notifications {
         runCatching {
             val n = NotificationCompat.Builder(context, CH_UPDATES)
                 .setSmallIcon(R.drawable.ic_stat_lock)
-                .setContentTitle("Обновление $version устанавливается…")
-                .setContentText("Подтвердите установку в системном окне")
+                .setContentTitle(context.getString(R.string.notif_installing, version))
+                .setContentText(context.getString(R.string.notif_confirm_install))
                 .setStyle(
                     NotificationCompat.BigTextStyle().bigText(
-                        "Подтвердите установку в системном окне. После обновления откройте " +
-                            "Zapret Manager вручную — ускорение и Telegram-прокси нужно включить заново.",
+                        context.getString(R.string.notif_confirm_install_long),
                     )
                 )
                 .setOngoing(true)
@@ -128,8 +127,8 @@ object Notifications {
         runCatching {
             val n = NotificationCompat.Builder(context, CH_UPDATES)
                 .setSmallIcon(R.drawable.ic_stat_lock)
-                .setContentTitle("Обновление установлено")
-                .setContentText("Zapret Manager обновлён до $version")
+                .setContentTitle(context.getString(R.string.notif_installed))
+                .setContentText(context.getString(R.string.notif_updated_to, version))
                 .setAutoCancel(true)
                 .setContentIntent(contentIntent(context))
                 .build()
