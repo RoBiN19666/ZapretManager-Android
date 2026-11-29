@@ -442,4 +442,18 @@
     <string name="notif_confirm_install_long">Подтвердите установку в системном окне. После обновления откройте Zapret Manager вручную — ускорение и Telegram-прокси нужно включить заново.</string>
     <string name="notif_installed">Обновление установлено</string>
     <string name="notif_updated_to">Zapret Manager обновлён до %1$s</string>
+    <string name="power_unrestricted">без ограничений</string>
+    <string name="power_optimized">оптимизируется системой</string>
+    <string name="power_hint_xiaomi">HyperOS/MIUI: «Приложения → Zapret Manager → Экономия заряда → Без ограничений» и «Контроль активности → Автозапуск» (иначе система выгружает сервис).</string>
+    <string name="power_hint_huawei">EMUI/HarmonyOS: «Батарея → Запуск приложений» — включите автозапуск и снимите галочку «управлять автоматически».</string>
+    <string name="power_hint_samsung">One UI: «Батарея → Ограничения фоновой активности» — уберите приложение из списка спящих, «Батарея → Режим энергосбережения» — не ограничивать.</string>
+    <string name="power_hint_oppo">ColorOS/realme UI: «Батарея → Энергосбережение для приложений» и «Автозапуск» (или «Разрешения → Автозапуск»).</string>
+    <string name="power_hint_vivo">FuntouchOS/OriginOS: «Батарея → Фоновый запуск» и «Автозапуск» в i-менеджере.</string>
+    <string name="power_hint_meizu">Flyme: «Безопасность → Разрешения → Автозапуск» и «Батарея → Управление энергией».</string>
+    <string name="power_hint_asus">ZenUI: «Батарея → Автозапуск» и «Менеджер питания → Разрешить в фоне».</string>
+    <string name="power_hint_generic">Система: «Батарея → Без ограничений» для этого приложения.</string>
+    <string name="hosts_summary_only_empty">белый список пуст — ускорение работает для всех</string>
+    <string name="hosts_summary_only_count">ускорение только для %1$d доменов</string>
+    <string name="hosts_summary_all_empty">ускорение для всех доменов</string>
+    <string name="hosts_summary_all_count">ускорение для всех · в списке %1$d</string>
 </resources>

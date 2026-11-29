@@ -2,6 +2,7 @@ package io.github.robin19666.zapretmanager.core
 
 import android.content.Context
 import java.io.File
+import io.github.robin19666.zapretmanager.R
 
 /**
  * Белый список доменов для движка byedpi.
@@ -90,11 +91,15 @@ object Hosts {
         val count = load(context).size
         return when (Settings.current().hostsMode) {
             HOSTS_ONLY -> if (count == 0) {
-                "белый список пуст — ускорение работает для всех"
+                context.getString(R.string.hosts_summary_only_empty)
             } else {
-                "ускорение только для $count доменов"
+                context.getString(R.string.hosts_summary_only_count, count)
             }
-            else -> if (count == 0) "ускорение для всех доменов" else "ускорение для всех · в списке $count"
+            else -> if (count == 0) {
+                context.getString(R.string.hosts_summary_all_empty)
+            } else {
+                context.getString(R.string.hosts_summary_all_count, count)
+            }
         }
     }
 

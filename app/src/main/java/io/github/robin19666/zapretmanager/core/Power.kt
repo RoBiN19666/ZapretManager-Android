@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
+import io.github.robin19666.zapretmanager.R
 
 /** Семейство прошивки: у каждого свой путь к экрану батареи и менеджеру автозапуска. */
 enum class VendorFamily { XIAOMI, HUAWEI, SAMSUNG, OPPO, VIVO, MEIZU, ASUS, OTHER }
@@ -51,9 +52,9 @@ object Power {
     }
 
     fun statusText(context: Context): String = if (isIgnoring(context)) {
-        "без ограничений"
+        context.getString(R.string.power_unrestricted)
     } else {
-        "оптимизируется системой"
+        context.getString(R.string.power_optimized)
     }
 
     /**

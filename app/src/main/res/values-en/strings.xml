@@ -442,4 +442,18 @@
     <string name="notif_confirm_install_long">Confirm the installation in the system dialog. After updating, open Zapret Manager manually — acceleration and the Telegram proxy must be turned on again.</string>
     <string name="notif_installed">Update installed</string>
     <string name="notif_updated_to">Zapret Manager updated to %1$s</string>
+    <string name="power_unrestricted">unrestricted</string>
+    <string name="power_optimized">optimized by the system</string>
+    <string name="power_hint_xiaomi">HyperOS/MIUI: “Apps → Zapret Manager → Battery saver → No restrictions” and “Activity control → Autostart” (otherwise the system unloads the service).</string>
+    <string name="power_hint_huawei">EMUI/HarmonyOS: “Battery → App launch” — enable autostart and uncheck “manage automatically”.</string>
+    <string name="power_hint_samsung">One UI: “Battery → Background usage limits” — remove the app from sleeping apps, “Battery → Power saving” — do not restrict.</string>
+    <string name="power_hint_oppo">ColorOS/realme UI: “Battery → App battery management” and “Autostart” (or “Permissions → Autostart”).</string>
+    <string name="power_hint_vivo">FuntouchOS/OriginOS: “Battery → Background power consumption” and “Autostart” in iManager.</string>
+    <string name="power_hint_meizu">Flyme: “Security → Permissions → Autostart” and “Battery → Power management”.</string>
+    <string name="power_hint_asus">ZenUI: “Battery → Autostart” and “Power manager → Allow in background”.</string>
+    <string name="power_hint_generic">System: “Battery → No restrictions” for this app.</string>
+    <string name="hosts_summary_only_empty">whitelist is empty — acceleration works for all</string>
+    <string name="hosts_summary_only_count">acceleration only for %1$d domains</string>
+    <string name="hosts_summary_all_empty">acceleration for all domains</string>
+    <string name="hosts_summary_all_count">acceleration for all · %1$d in the list</string>
 </resources>
