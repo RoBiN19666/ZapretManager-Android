@@ -235,17 +235,17 @@ fun SettingsScreen(
         if (section == SEC_TUNNEL) {
         item {
             ZmCard {
-                SectionTitle("Туннель")
+                SectionTitle(stringResource(R.string.set_tunnel))
                 SwitchRow(
-                    title = "IPv6 в туннеле",
-                    subtitle = "Включайте, только если провайдер поддерживает IPv6",
+                    title = stringResource(R.string.set_ipv6_title),
+                    subtitle = stringResource(R.string.set_ipv6_sub),
                     checked = settings.vpnIpv6,
                     onCheckedChange = { value -> vm.updateSettings { it.copy(vpnIpv6 = value) } },
                 )
                 OutlinedTextField(
                     value = dns,
                     onValueChange = { dns = it },
-                    label = { Text("DNS-сервер") },
+                    label = { Text(stringResource(R.string.set_dns_label)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                     colors = OutlinedTextFieldDefaults.colors(
@@ -254,18 +254,18 @@ fun SettingsScreen(
                     ),
                 )
                 Spacer(Modifier.height(8.dp))
-                PrimaryButton("Сохранить DNS", modifier = Modifier.fillMaxWidth()) {
+                PrimaryButton(stringResource(R.string.set_dns_save), modifier = Modifier.fillMaxWidth()) {
                     vm.updateSettings { it.copy(vpnDns = dns.trim()) }
-                    context.toast("DNS сохранён")
+                    context.toast(context.getString(R.string.set_dns_saved))
                 }
 
                 Spacer(Modifier.height(12.dp))
-                Text("Чёрный и белый списки приложений", fontSize = 12.sp, color = ZmColors.textSecondary)
+                Text(stringResource(R.string.set_split_title), fontSize = 12.sp, color = ZmColors.textSecondary)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(
-                        SplitMode.ALL to "Все приложения",
-                        SplitMode.EXCLUDE to "Чёрный список",
-                        SplitMode.INCLUDE to "Белый список",
+                        SplitMode.ALL to stringResource(R.string.set_split_all),
+                        SplitMode.EXCLUDE to stringResource(R.string.set_split_black),
+                        SplitMode.INCLUDE to stringResource(R.string.set_split_white),
                     ).forEach { (mode, label) ->
                         FilterChip(
                             selected = settings.splitMode == mode,
@@ -276,9 +276,9 @@ fun SettingsScreen(
                                     vm.updateSettings { it.copy(splitMode = mode, splitApps = base) }
                                     context.toast(
                                         if (base.isEmpty()) {
-                                            "Базовые приложения не найдены — выберите вручную"
+                                            context.getString(R.string.set_base_missing)
                                         } else {
-                                            "Добавлены базовые приложения: ${base.size}"
+                                            context.getString(R.string.set_base_added, base.size)
                                         },
                                     )
                                 } else {
@@ -295,9 +295,9 @@ fun SettingsScreen(
                 }
                 Text(
                     when (settings.splitMode) {
-                        SplitMode.EXCLUDE -> "Чёрный список: выбранные приложения идут мимо туннеля, остальные — через ускорение."
-                        SplitMode.INCLUDE -> "Белый список: через ускорение идут только выбранные приложения, остальные напрямую."
-                        else -> "Туннель для всех приложений, кроме самого менеджера."
+                        SplitMode.EXCLUDE -> stringResource(R.string.set_split_black_hint)
+                        SplitMode.INCLUDE -> stringResource(R.string.set_split_white_hint)
+                        else -> stringResource(R.string.set_split_all_hint)
                     },
                     fontSize = 10.sp,
                     color = ZmColors.textSecondary,
@@ -306,20 +306,20 @@ fun SettingsScreen(
                 if (settings.splitMode != SplitMode.ALL) {
                     Spacer(Modifier.height(8.dp))
                     GhostButton(
-                        text = "Выбрать приложения (${settings.splitApps.size})",
+                        text = stringResource(R.string.set_pick_apps, settings.splitApps.size),
                         modifier = Modifier.fillMaxWidth(),
                     ) { showPicker = true }
                     Spacer(Modifier.height(6.dp))
-                    GhostButton("Добавить базовые приложения", modifier = Modifier.fillMaxWidth()) {
+                    GhostButton(stringResource(R.string.set_add_base), modifier = Modifier.fillMaxWidth()) {
                         val before = settings.splitApps.size
                         val withBase = io.github.robin19666.zapretmanager.core.BaseApps
                             .withBase(context, settings.splitApps)
                         vm.updateSettings { it.copy(splitApps = withBase) }
-                        context.toast("Добавлено приложений: ${withBase.size - before}")
+                        context.toast(context.getString(R.string.set_apps_added, withBase.size - before))
                     }
                     if (settings.splitMode == SplitMode.INCLUDE && settings.splitApps.isEmpty()) {
                         Text(
-                            "Белый список пуст: пока ничего не выбрано, через туннель пойдут все приложения.",
+                            stringResource(R.string.set_white_empty),
                             fontSize = 10.sp,
                             color = ZmColors.warn,
                             modifier = Modifier.padding(top = 4.dp),
@@ -333,10 +333,10 @@ fun SettingsScreen(
         if (section == SEC_POWER) {
         item {
             ZmCard {
-                SectionTitle("Питание")
+                SectionTitle(stringResource(R.string.set_power))
                 val ignoring = Power.isIgnoring(context)
                 KeyValueRow(
-                    "Режим батареи",
+                    stringResource(R.string.set_battery_mode),
                     Power.statusText(context),
                 )
                 Text(
@@ -346,22 +346,21 @@ fun SettingsScreen(
                     modifier = Modifier.padding(vertical = 6.dp),
                 )
                 GhostButton(
-                    text = if (ignoring) "Открыть настройки батареи" else "Разрешить работу в фоне",
+                    text = if (ignoring) stringResource(R.string.set_open_battery) else stringResource(R.string.set_allow_background),
                     modifier = Modifier.fillMaxWidth(),
                 ) { Power.openPowerSettings(context) }
                 Spacer(Modifier.height(6.dp))
                 GhostButton(
-                    "Открыть автозапуск приложения",
+                    stringResource(R.string.set_open_autostart),
                     modifier = Modifier.fillMaxWidth(),
                 ) { Power.openAutostartSettings(context) }
                 Spacer(Modifier.height(6.dp))
                 GhostButton(
-                    "Настройки приложения в системе",
+                    stringResource(R.string.set_app_settings),
                     modifier = Modifier.fillMaxWidth(),
                 ) { Power.openAppSettings(context) }
                 Text(
-                    "Там же пункт «Приостанавливать работу приложения, если оно не используется» — " +
-                        "его нужно выключить, иначе система выгружает приложение.",
+                    stringResource(R.string.set_power_hint),
                     fontSize = 10.sp,
                     color = ZmColors.textSecondary,
                     modifier = Modifier.padding(top = 4.dp),
@@ -373,20 +372,23 @@ fun SettingsScreen(
         if (section == SEC_DATA) {
         item {
             ZmCard {
-                SectionTitle("Хранилище")
+                SectionTitle(stringResource(R.string.set_storage))
                 Text(
-                    "Данные приложения: ${io.github.robin19666.zapretmanager.core.Versions.humanBytes(storageData)} · " +
-                        "кэш: ${io.github.robin19666.zapretmanager.core.Versions.humanBytes(storageCache)}",
+                    stringResource(
+                        R.string.set_storage_sizes,
+                        io.github.robin19666.zapretmanager.core.Versions.humanBytes(storageData),
+                        io.github.robin19666.zapretmanager.core.Versions.humanBytes(storageCache),
+                    ),
                     fontSize = 12.sp,
                 )
                 Text(
-                    "Установленный APK заменяется при обновлении, скачанные файлы удаляются сами.",
+                    stringResource(R.string.set_storage_note),
                     fontSize = 10.sp,
                     color = ZmColors.textSecondary,
                     modifier = Modifier.padding(top = 4.dp),
                 )
                 Spacer(Modifier.height(8.dp))
-                GhostButton("Очистить кэш", modifier = Modifier.fillMaxWidth()) {
+                GhostButton(stringResource(R.string.set_clear_cache), modifier = Modifier.fillMaxWidth()) {
                     scope.launch {
                         val freed = withContext(Dispatchers.IO) {
                             io.github.robin19666.zapretmanager.core.Cleanup.clearDownloads(context)
@@ -397,7 +399,12 @@ fun SettingsScreen(
                         }
                         storageData = sizes.first
                         storageCache = sizes.second
-                        context.toast("Освобождено ${io.github.robin19666.zapretmanager.core.Versions.humanBytes(freed)}")
+                        context.toast(
+                            context.getString(
+                                R.string.set_freed,
+                                io.github.robin19666.zapretmanager.core.Versions.humanBytes(freed),
+                            ),
+                        )
                     }
                 }
             }
@@ -407,15 +414,15 @@ fun SettingsScreen(
         if (section == SEC_DATA) {
         item {
             ZmCard {
-                SectionTitle("Резервная копия")
+                SectionTitle(stringResource(R.string.set_backup))
                 Text(
-                    "Настройки, свои конфигурации, списки, профили сети. Секрета Telegram в архиве нет.",
+                    stringResource(R.string.set_backup_note),
                     fontSize = 11.sp,
                     color = ZmColors.textSecondary,
                 )
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PrimaryButton("Экспорт", modifier = Modifier.weight(1f), enabled = !backupBusy) {
+                    PrimaryButton(stringResource(R.string.set_export), modifier = Modifier.weight(1f), enabled = !backupBusy) {
                         scope.launch {
                             backupBusy = true
                             runCatching {
@@ -431,15 +438,15 @@ fun SettingsScreen(
                                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                 }
                                 context.startActivity(
-                                    Intent.createChooser(intent, "Сохранить резервную копию")
+                                    Intent.createChooser(intent, context.getString(R.string.set_save_backup))
                                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                                 )
-                                backupMessage = "Архив готов: ${file.name}"
-                            }.onFailure { backupMessage = "Не удалось создать архив: ${it.message}" }
+                                backupMessage = context.getString(R.string.set_backup_ready, file.name)
+                            }.onFailure { backupMessage = context.getString(R.string.set_backup_failed, it.message) }
                             backupBusy = false
                         }
                     }
-                    GhostButton("Импорт", modifier = Modifier.weight(1f), enabled = !backupBusy) {
+                    GhostButton(stringResource(R.string.set_import), modifier = Modifier.weight(1f), enabled = !backupBusy) {
                         importLauncher.launch(arrayOf("application/zip", "application/octet-stream"))
                     }
                 }
@@ -447,7 +454,7 @@ fun SettingsScreen(
                     Text(backupMessage, fontSize = 11.sp, color = ZmColors.textSecondary, modifier = Modifier.padding(top = 6.dp))
                 }
                 Text(
-                    "Откатить версию старым APK нельзя: Android требует versionCode не ниже текущего.",
+                    stringResource(R.string.set_downgrade_note),
                     fontSize = 10.sp,
                     color = ZmColors.textSecondary,
                     modifier = Modifier.padding(top = 8.dp),
@@ -459,15 +466,14 @@ fun SettingsScreen(
         if (section == SEC_NETWORK) {
         item {
             ZmCard {
-                SectionTitle("Проверка сайта")
+                SectionTitle(stringResource(R.string.set_sitecheck))
                 Text(
-                    "Пошагово DNS → TCP → TLS → HTTP с вердиктом: что именно мешает сайту " +
-                        "(DNS, соединение, TLS или HTTP).",
+                    stringResource(R.string.set_sitecheck_note),
                     fontSize = 11.sp,
                     color = ZmColors.textSecondary,
                 )
                 Spacer(Modifier.height(8.dp))
-                GhostButton("Проверить сайт", modifier = Modifier.fillMaxWidth()) {
+                GhostButton(stringResource(R.string.set_check_site), modifier = Modifier.fillMaxWidth()) {
                     onOpenSiteCheck()
                 }
             }
@@ -477,15 +483,14 @@ fun SettingsScreen(
         if (section == SEC_NETWORK) {
         item {
             ZmCard {
-                SectionTitle("Профили сети")
+                SectionTitle(stringResource(R.string.set_profiles))
                 Text(
-                    "Свой конфиг под каждый Wi-Fi и оператора. При смене сети приложение само " +
-                        "переключит стратегию: при выключении Wi-Fi — сразу, при обрыве — с задержкой.",
+                    stringResource(R.string.set_profiles_note),
                     fontSize = 11.sp,
                     color = ZmColors.textSecondary,
                 )
                 Spacer(Modifier.height(8.dp))
-                GhostButton("Настроить профили", modifier = Modifier.fillMaxWidth()) {
+                GhostButton(stringResource(R.string.set_setup_profiles), modifier = Modifier.fillMaxWidth()) {
                     onOpenNetwork()
                 }
             }
@@ -495,20 +500,19 @@ fun SettingsScreen(
         if (section == SEC_NETWORK) {
         item {
             ZmCard {
-                SectionTitle("Домены для ускорения")
+                SectionTitle(stringResource(R.string.set_domains))
                 Text(
                     io.github.robin19666.zapretmanager.core.Hosts.summary(context),
                     fontSize = 12.sp,
                 )
                 Text(
-                    "Белый список доменов: ускорение соединения только для выбранных сайтов (аналог --hostlist " +
-                        "в zapret). Изменения применяются после перезапуска ускорения.",
+                    stringResource(R.string.set_domains_note),
                     fontSize = 10.sp,
                     color = ZmColors.textSecondary,
                     modifier = Modifier.padding(top = 4.dp),
                 )
                 Spacer(Modifier.height(8.dp))
-                GhostButton("Настроить домены", modifier = Modifier.fillMaxWidth()) { onOpenHosts() }
+                GhostButton(stringResource(R.string.set_setup_domains), modifier = Modifier.fillMaxWidth()) { onOpenHosts() }
             }
         }
         }
@@ -516,10 +520,10 @@ fun SettingsScreen(
         if (section == SEC_TUNNEL) {
         item {
             ZmCard {
-                SectionTitle("Сторож")
+                SectionTitle(stringResource(R.string.set_watchdog))
                 SwitchRow(
-                    title = "Режим сторожа",
-                    subtitle = "Раз в 2 минуты проверять туннель и перезапускать ускорение при обрыве",
+                    title = stringResource(R.string.set_watchdog_title),
+                    subtitle = stringResource(R.string.set_watchdog_sub),
                     checked = settings.watchdogEnabled,
                     onCheckedChange = { value ->
                         vm.updateSettings { it.copy(watchdogEnabled = value) }
@@ -534,15 +538,14 @@ fun SettingsScreen(
         if (section == SEC_NETWORK) {
         item {
             ZmCard {
-                SectionTitle("Списки сайтов")
+                SectionTitle(stringResource(R.string.set_site_lists))
                 Text(
-                    "8 файлов доменов для проверки сайтов и тестов: правка, массовая вставка, " +
-                        "удаление дублей, откат к версии из ByeByeDPI.",
+                    stringResource(R.string.set_site_lists_note),
                     fontSize = 11.sp,
                     color = ZmColors.textSecondary,
                 )
                 Spacer(Modifier.height(8.dp))
-                GhostButton("Открыть списки", modifier = Modifier.fillMaxWidth()) {
+                GhostButton(stringResource(R.string.set_open_lists), modifier = Modifier.fillMaxWidth()) {
                     onOpenLists()
                 }
             }
