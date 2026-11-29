@@ -510,6 +510,17 @@ class PowerTest {
     }
 }
 
+class NativeGuardTest {
+    @Test
+    fun byedpiCheckDoesNotThrowWithoutLibrary() {
+        // В JVM-тестах libzapretnative.so нет: обёртка обязана вернуть false,
+        // а не бросить UnsatisfiedLinkError (из-за него падал процесс :native).
+        assertFalse(io.github.robin19666.zapretmanager.byedpi.Native.isByedpiRunning())
+        assertFalse(io.github.robin19666.zapretmanager.byedpi.Native.isTunnelRunning())
+        assertEquals(-1, io.github.robin19666.zapretmanager.byedpi.Native.startByedpiSafe(emptyArray()))
+    }
+}
+
 class CustomPresetsTest {
     private val presets = io.github.robin19666.zapretmanager.byedpi.CustomPresets
     private fun preset(id: String, name: String, args: String) =

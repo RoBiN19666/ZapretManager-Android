@@ -131,7 +131,7 @@ class ByeDpiVpnService : VpnService() {
                 // заново: повторный старт byedpi упирается в занятый SOCKS-порт и
                 // ломает уже рабочий туннель. Если движок жив — только сообщаем
                 // состояние новому UI-процессу.
-                val alive = worker != null && Native.byedpiRunning()
+                val alive = worker != null && Native.isByedpiRunning()
                 if (alive) {
                     LogBus.d("Ускорение", "Повторный запуск не нужен — движок уже работает")
                     broadcast(this, lastPhase, lastMessage, lastExtra, session)
@@ -257,7 +257,7 @@ class ByeDpiVpnService : VpnService() {
             // Контроль живости: если byedpi внезапно завершился — сообщаем наверх.
             while (!stopping) {
                 Thread.sleep(1500)
-                if (!Native.byedpiRunning()) {
+                if (!Native.isByedpiRunning()) {
                     if (!stopping) fail("byedpi завершился: ${Native.lastError()}")
                     break
                 }
@@ -320,7 +320,7 @@ class ByeDpiVpnService : VpnService() {
         val deadline = System.currentTimeMillis() + SOCKS_READY_TIMEOUT_MS
         while (System.currentTimeMillis() < deadline) {
             if (stopping) return false
-            if (!Native.byedpiRunning()) return false
+            if (!Native.isByedpiRunning()) return false
             try {
                 Socket().use { socket ->
                     socket.connect(InetSocketAddress(SOCKS_HOST, SOCKS_PORT), 250)

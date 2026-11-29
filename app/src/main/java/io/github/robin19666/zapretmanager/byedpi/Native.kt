@@ -29,6 +29,28 @@ object Native {
 
     fun unavailableReason(): String? = loadError
 
+    /**
+     * Проверка «движок жив» без риска уронить процесс. Если библиотека не
+     * загрузилась (или в ней нет нужного символа), JNI бросает
+     * UnsatisfiedLinkError — раньше это валило сервис `:native` и движок
+     * оставался лежать; теперь считаем, что он не работает, и пишем причину.
+     */
+    fun isByedpiRunning(): Boolean = ensureLoaded() && runCatching { byedpiRunning() }.getOrElse { t ->
+        loadError = t.message ?: t.javaClass.simpleName
+        LogBus.e("Движок", "byedpiRunning недоступен: ${loadError}")
+        false
+    }
+
+    fun isTunnelRunning(): Boolean = ensureLoaded() && runCatching { tunnelRunning() }.getOrDefault(false)
+
+    fun startByedpiSafe(args: Array<String>): Int = runCatching { startByedpi(args) }.getOrElse { t ->
+        loadError = t.message ?: t.javaClass.simpleName
+        LogBus.e("Движок", "startByedpi недоступен: ${loadError}")
+        -1
+    }
+
+    fun stopByedpiSafe(): Int = runCatching { stopByedpi() }.getOrDefault(-1)
+
     external fun startByedpi(args: Array<String>): Int
     external fun stopByedpi(): Int
     external fun byedpiRunning(): Boolean
