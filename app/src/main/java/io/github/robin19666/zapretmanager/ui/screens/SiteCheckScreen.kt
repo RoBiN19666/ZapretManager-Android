@@ -49,6 +49,8 @@ import io.github.robin19666.zapretmanager.ui.theme.ZmColors
 import kotlinx.coroutines.launch
 import io.github.robin19666.zapretmanager.ui.LocalNavBarInset
 import io.github.robin19666.zapretmanager.ui.LocalTopBarInset
+import androidx.compose.ui.res.stringResource
+import io.github.robin19666.zapretmanager.R
 
 @Composable
 fun SiteCheckScreen(onBack: () -> Unit) {
@@ -83,12 +85,12 @@ fun SiteCheckScreen(onBack: () -> Unit) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Назад", tint = ZmColors.textSecondary)
+                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.set_back), tint = ZmColors.textSecondary)
                 }
                 Column(Modifier.weight(1f)) {
-                    Text("Проверка сайта", style = MaterialTheme.typography.headlineSmall)
+                    Text(stringResource(R.string.site_check_title), style = MaterialTheme.typography.headlineSmall)
                     Text(
-                        "DNS → TCP → TLS → HTTP с вердиктом: что именно мешает",
+                        stringResource(R.string.site_check_sub),
                         fontSize = 12.sp,
                         color = ZmColors.textSecondary,
                     )
@@ -108,7 +110,7 @@ fun SiteCheckScreen(onBack: () -> Unit) {
                 OutlinedTextField(
                     value = host,
                     onValueChange = { host = it },
-                    label = { Text("Домен") },
+                    label = { Text(stringResource(R.string.site_domain)) },
                     placeholder = { Text("youtube.com") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
@@ -133,15 +135,15 @@ fun SiteCheckScreen(onBack: () -> Unit) {
                 }
                 Spacer(Modifier.height(8.dp))
                 PrimaryButton(
-                    text = if (running) "Проверяю…" else "Проверить",
+                    text = if (running) stringResource(R.string.site_checking) else stringResource(R.string.site_check),
                     modifier = Modifier.fillMaxWidth(),
                     enabled = !running,
                 ) { check() }
                 Text(
                     if (dpiRunning) {
-                        "Проверка идёт через SOCKS-порт byedpi (туннель включён)."
+                        stringResource(R.string.site_via_socks)
                     } else {
-                        "Ускорение соединения выключен: проверяется прямое соединение."
+                        stringResource(R.string.site_direct)
                     },
                     fontSize = 10.sp,
                     color = ZmColors.textSecondary,
@@ -170,7 +172,7 @@ fun SiteCheckScreen(onBack: () -> Unit) {
                         modifier = Modifier.padding(top = 4.dp),
                     )
                     result.address.takeIf { it.isNotBlank() }?.let {
-                        Text("адрес: $it", fontSize = 11.sp, color = ZmColors.textSecondary)
+                        Text(stringResource(R.string.site_address, it), fontSize = 11.sp, color = ZmColors.textSecondary)
                     }
                     Spacer(Modifier.height(8.dp))
                     result.steps.forEach { step ->
@@ -188,7 +190,7 @@ fun SiteCheckScreen(onBack: () -> Unit) {
                             )
                             Text(step.name, fontSize = 12.sp, modifier = Modifier.weight(1f))
                             Text(
-                                "${step.millis} мс · ${step.detail}",
+                                stringResource(R.string.site_step, step.millis, step.detail),
                                 fontSize = 10.sp,
                                 color = ZmColors.textSecondary,
                             )
@@ -196,10 +198,10 @@ fun SiteCheckScreen(onBack: () -> Unit) {
                     }
                     Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        GhostButton("Копировать отчёт", modifier = Modifier.weight(1f)) {
-                            context.copyToClipboard("Проверка сайта", result.report())
+                        GhostButton(stringResource(R.string.site_copy_report), modifier = Modifier.weight(1f)) {
+                            context.copyToClipboard(context.getString(R.string.site_clip), result.report())
                         }
-                        GhostButton("Повторить", modifier = Modifier.weight(1f)) { check() }
+                        GhostButton(stringResource(R.string.site_repeat), modifier = Modifier.weight(1f)) { check() }
                     }
                     Spacer(Modifier.height(6.dp))
                     Text(

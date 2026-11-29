@@ -328,4 +328,22 @@
     <string name="dlg_updating">Идёт обновление…</string>
     <string name="dlg_installer_hint">Открыт системный установщик — подтвердите установку.</string>
     <string name="dlg_got_it">Понятно</string>
+    <string name="site_check_title">Проверка сайта</string>
+    <string name="site_check_sub">DNS → TCP → TLS → HTTP с вердиктом: что именно мешает</string>
+    <string name="site_domain">Домен</string>
+    <string name="site_checking">Проверяю…</string>
+    <string name="site_check">Проверить</string>
+    <string name="site_via_socks">Проверка идёт через SOCKS-порт byedpi (туннель включён).</string>
+    <string name="site_direct">Ускорение соединения выключен: проверяется прямое соединение.</string>
+    <string name="site_address">адрес: %1$s</string>
+    <string name="site_step">%1$d мс · %2$s</string>
+    <string name="site_copy_report">Копировать отчёт</string>
+    <string name="site_repeat">Повторить</string>
+    <string name="site_clip">Проверка сайта</string>
+    <string name="diag_sub">Разрешения, движки, порты, обновления и сетевой путь</string>
+    <string name="diag_checking">Проверяю…</string>
+    <string name="diag_summary">%1$d из %2$d в порядке, проблем: %3$d</string>
+    <string name="diag_rerun">Прогнать заново</string>
+    <string name="diag_copy_report">Копировать отчёт</string>
+    <string name="diag_clip">Диагностика</string>
 </resources>

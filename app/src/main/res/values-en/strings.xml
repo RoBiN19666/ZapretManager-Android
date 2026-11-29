@@ -328,4 +328,22 @@
     <string name="dlg_updating">Updating…</string>
     <string name="dlg_installer_hint">The system installer is open — confirm the installation.</string>
     <string name="dlg_got_it">Got it</string>
+    <string name="site_check_title">Site check</string>
+    <string name="site_check_sub">DNS → TCP → TLS → HTTP with a verdict: what exactly blocks it</string>
+    <string name="site_domain">Domain</string>
+    <string name="site_checking">Checking…</string>
+    <string name="site_check">Check</string>
+    <string name="site_via_socks">The check goes through the byedpi SOCKS port (tunnel is on).</string>
+    <string name="site_direct">Acceleration is off: checking a direct connection.</string>
+    <string name="site_address">address: %1$s</string>
+    <string name="site_step">%1$d ms · %2$s</string>
+    <string name="site_copy_report">Copy report</string>
+    <string name="site_repeat">Repeat</string>
+    <string name="site_clip">Site check</string>
+    <string name="diag_sub">Permissions, engines, ports, updates and network path</string>
+    <string name="diag_checking">Checking…</string>
+    <string name="diag_summary">%1$d of %2$d ok, problems: %3$d</string>
+    <string name="diag_rerun">Run again</string>
+    <string name="diag_copy_report">Copy report</string>
+    <string name="diag_clip">Diagnostics</string>
 </resources>

@@ -54,6 +54,8 @@ import io.github.robin19666.zapretmanager.ui.theme.ZmColors
 import kotlinx.coroutines.launch
 import io.github.robin19666.zapretmanager.ui.LocalNavBarInset
 import io.github.robin19666.zapretmanager.ui.LocalTopBarInset
+import androidx.compose.ui.res.stringResource
+import io.github.robin19666.zapretmanager.R
 
 @Composable
 fun DiagnosticsScreen(vm: ZmViewModel, onBack: () -> Unit) {
@@ -121,12 +123,12 @@ fun DiagnosticsScreen(vm: ZmViewModel, onBack: () -> Unit) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Назад", tint = ZmColors.textSecondary)
+                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.set_back), tint = ZmColors.textSecondary)
                 }
                 Column(Modifier.weight(1f)) {
-                    Text("Диагностика", style = MaterialTheme.typography.headlineSmall)
+                    Text(stringResource(R.string.set_diag), style = MaterialTheme.typography.headlineSmall)
                     Text(
-                        "Разрешения, движки, порты, обновления и сетевой путь",
+                        stringResource(R.string.diag_sub),
                         fontSize = 12.sp,
                         color = ZmColors.textSecondary,
                     )
@@ -145,7 +147,7 @@ fun DiagnosticsScreen(vm: ZmViewModel, onBack: () -> Unit) {
         if (all == null) {
             item {
                 ZmCard {
-                    Text("Проверяю…", color = ZmColors.textSecondary)
+                    Text(stringResource(R.string.diag_checking), color = ZmColors.textSecondary)
                 }
             }
         } else {
@@ -154,18 +156,18 @@ fun DiagnosticsScreen(vm: ZmViewModel, onBack: () -> Unit) {
             item {
                 ZmCard {
                     Text(
-                        "$okCount из ${all.size} в порядке, проблем: $problems",
+                        stringResource(R.string.diag_summary, okCount, all.size, problems),
                         style = MaterialTheme.typography.titleMedium,
                     )
                     Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         PrimaryButton(
-                            "Прогнать заново",
+                            stringResource(R.string.diag_rerun),
                             modifier = Modifier.weight(1f),
                             enabled = !running,
                         ) { scope.launch { refresh() } }
-                        GhostButton("Копировать отчёт", modifier = Modifier.weight(1f)) {
-                            context.copyToClipboard("Диагностика", Diagnostics.report(context, all))
+                        GhostButton(stringResource(R.string.diag_copy_report), modifier = Modifier.weight(1f)) {
+                            context.copyToClipboard(context.getString(R.string.diag_clip), Diagnostics.report(context, all))
                         }
                     }
                 }
