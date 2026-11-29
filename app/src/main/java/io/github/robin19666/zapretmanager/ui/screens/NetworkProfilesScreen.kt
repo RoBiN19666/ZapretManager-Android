@@ -53,6 +53,8 @@ import io.github.robin19666.zapretmanager.ui.toast
 import io.github.robin19666.zapretmanager.ui.theme.ZmColors
 import io.github.robin19666.zapretmanager.ui.LocalNavBarInset
 import io.github.robin19666.zapretmanager.ui.LocalTopBarInset
+import androidx.compose.ui.res.stringResource
+import io.github.robin19666.zapretmanager.R
 
 @Composable
 fun NetworkProfilesScreen(vm: ZmViewModel, onBack: () -> Unit) {
@@ -67,7 +69,9 @@ fun NetworkProfilesScreen(vm: ZmViewModel, onBack: () -> Unit) {
     ) { result ->
         snapshot = NetworkInfo.current(context)
         val fine = result[Manifest.permission.ACCESS_FINE_LOCATION] == true
-        context.toast(if (fine) "Имя Wi-Fi доступно" else "Без разрешения профиль будет по шлюзу")
+        context.toast(
+            if (fine) context.getString(R.string.np_ssid_ok) else context.getString(R.string.np_ssid_limited),
+        )
     }
 
     fun refresh() {
@@ -77,7 +81,7 @@ fun NetworkProfilesScreen(vm: ZmViewModel, onBack: () -> Unit) {
 
     fun addCurrent() {
         if (snapshot.kind == NetworkSnapshot.KIND_NONE) {
-            context.toast("Нет активной сети")
+            context.toast(context.getString(R.string.np_no_active_network))
             return
         }
         val current = Settings.current()
@@ -93,7 +97,7 @@ fun NetworkProfilesScreen(vm: ZmViewModel, onBack: () -> Unit) {
             ),
         )
         refresh()
-        context.toast("Профиль для «${snapshot.label}» создан")
+        context.toast(context.getString(R.string.np_created, snapshot.label))
     }
 
     val matched = remember(profiles, snapshot) { NetworkProfiles.match(profiles, snapshot) }
@@ -106,12 +110,12 @@ fun NetworkProfilesScreen(vm: ZmViewModel, onBack: () -> Unit) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Назад", tint = ZmColors.textSecondary)
+                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.set_back), tint = ZmColors.textSecondary)
                 }
                 Column(Modifier.weight(1f)) {
-                    Text("Профили сети", style = MaterialTheme.typography.headlineSmall)
+                    Text(stringResource(R.string.np_title), style = MaterialTheme.typography.headlineSmall)
                     Text(
-                        "Свой конфиг под каждый Wi-Fi и оператора, автопереключение при смене сети",
+                        stringResource(R.string.np_sub),
                         fontSize = 12.sp,
                         color = ZmColors.textSecondary,
                     )
@@ -121,13 +125,13 @@ fun NetworkProfilesScreen(vm: ZmViewModel, onBack: () -> Unit) {
 
         item {
             ZmCard {
-                SectionTitle("Текущая сеть")
+                SectionTitle(stringResource(R.string.np_current))
                 Text(snapshot.label, style = MaterialTheme.typography.titleMedium)
                 Text(
                     when (snapshot.kind) {
-                        NetworkSnapshot.KIND_WIFI -> "Wi-Fi · ${snapshot.matchKey}"
-                        NetworkSnapshot.KIND_MOBILE -> "Мобильная сеть · ${snapshot.matchKey}"
-                        else -> "нет сети"
+                        NetworkSnapshot.KIND_WIFI -> stringResource(R.string.np_wifi, snapshot.matchKey)
+                        NetworkSnapshot.KIND_MOBILE -> stringResource(R.string.np_mobile, snapshot.matchKey)
+                        else -> stringResource(R.string.np_no_network)
                     },
                     fontSize = 11.sp,
                     color = ZmColors.textSecondary,
@@ -135,9 +139,13 @@ fun NetworkProfilesScreen(vm: ZmViewModel, onBack: () -> Unit) {
                 Spacer(Modifier.height(6.dp))
                 Text(
                     if (matched != null) {
-                        "Профиль: «${matched.label}» · ${Strategies.resolve(context, matched.strategyId).title}"
+                        stringResource(
+                            R.string.np_profile_match,
+                            matched.label,
+                            Strategies.resolve(context, matched.strategyId).title,
+                        )
                     } else {
-                        "Профиль для этой сети не задан — используется текущий конфиг"
+                        stringResource(R.string.np_profile_none)
                     },
                     fontSize = 11.sp,
                     color = if (matched != null) ZmColors.accent else ZmColors.textSecondary,
@@ -145,20 +153,19 @@ fun NetworkProfilesScreen(vm: ZmViewModel, onBack: () -> Unit) {
                 if (weakKey) {
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        "Имя Wi-Fi скрыто системой, профиль привязан к шлюзу. Разрешите доступ к " +
-                            "местоположению, чтобы различать сети по SSID.",
+                        stringResource(R.string.np_weak_key),
                         fontSize = 10.sp,
                         color = ZmColors.warn,
                     )
                 }
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PrimaryButton("Добавить профиль", modifier = Modifier.weight(1f)) { addCurrent() }
-                    GhostButton("Обновить", modifier = Modifier.width(120.dp)) { refresh() }
+                    PrimaryButton(stringResource(R.string.np_add), modifier = Modifier.weight(1f)) { addCurrent() }
+                    GhostButton(stringResource(R.string.np_refresh), modifier = Modifier.width(120.dp)) { refresh() }
                 }
                 if (weakKey && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                     Spacer(Modifier.height(6.dp))
-                    GhostButton("Разрешить имя Wi-Fi", modifier = Modifier.fillMaxWidth()) {
+                    GhostButton(stringResource(R.string.np_allow_ssid), modifier = Modifier.fillMaxWidth()) {
                         permissionLauncher.launch(
                             arrayOf(
                                 Manifest.permission.ACCESS_COARSE_LOCATION,
@@ -172,10 +179,10 @@ fun NetworkProfilesScreen(vm: ZmViewModel, onBack: () -> Unit) {
 
         item {
             ZmCard {
-                SectionTitle("Автопереключение")
+                SectionTitle(stringResource(R.string.np_autoswitch))
                 SwitchRow(
-                    title = "Переключать конфиг при смене сети",
-                    subtitle = "Срабатывает, когда ускорение соединения включён",
+                    title = stringResource(R.string.np_autoswitch_title),
+                    subtitle = stringResource(R.string.np_autoswitch_sub),
                     checked = settings.networkAutoSwitch,
                     onCheckedChange = { enabled ->
                         vm.updateSettings { it.copy(networkAutoSwitch = enabled) }
@@ -183,7 +190,7 @@ fun NetworkProfilesScreen(vm: ZmViewModel, onBack: () -> Unit) {
                     },
                 )
                 Text(
-                    "Задержка, если Wi-Fi пропал, но остаётся включённым",
+                    stringResource(R.string.np_delay),
                     fontSize = 12.sp,
                     color = ZmColors.textSecondary,
                 )
@@ -192,7 +199,7 @@ fun NetworkProfilesScreen(vm: ZmViewModel, onBack: () -> Unit) {
                         FilterChip(
                             selected = settings.wifiLossDelaySec == seconds,
                             onClick = { vm.updateSettings { it.copy(wifiLossDelaySec = seconds) } },
-                            label = { Text("$seconds с", fontSize = 11.sp) },
+                            label = { Text(stringResource(R.string.np_seconds, seconds), fontSize = 11.sp) },
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = ZmColors.accent.copy(alpha = 0.18f),
                                 selectedLabelColor = ZmColors.accent,
@@ -201,8 +208,7 @@ fun NetworkProfilesScreen(vm: ZmViewModel, onBack: () -> Unit) {
                     }
                 }
                 Text(
-                    "Если Wi-Fi выключили — переключение на мобильный профиль происходит сразу. " +
-                        "Если Wi-Fi вернулся — сразу возвращается его профиль.",
+                    stringResource(R.string.np_delay_hint),
                     fontSize = 10.sp,
                     color = ZmColors.textSecondary,
                     modifier = Modifier.padding(top = 6.dp),
@@ -210,14 +216,13 @@ fun NetworkProfilesScreen(vm: ZmViewModel, onBack: () -> Unit) {
             }
         }
 
-        item { SectionTitle("Профили (${profiles.size})") }
+        item { SectionTitle(stringResource(R.string.np_list, profiles.size)) }
 
         if (profiles.isEmpty()) {
             item {
                 ZmCard {
                     Text(
-                        "Профилей пока нет. Включите нужную сеть, выберите стратегию и нажмите " +
-                            "«Добавить профиль».",
+                        stringResource(R.string.np_empty),
                         fontSize = 11.sp,
                         color = ZmColors.textSecondary,
                     )
@@ -231,7 +236,11 @@ fun NetworkProfilesScreen(vm: ZmViewModel, onBack: () -> Unit) {
                     Column(Modifier.weight(1f)) {
                         Text(profile.label, fontSize = 14.sp)
                         Text(
-                            (if (profile.matchKey == "*") "запасной профиль" else profile.matchKey),
+                            if (profile.matchKey == "*") {
+                                stringResource(R.string.np_fallback_key)
+                            } else {
+                                profile.matchKey
+                            },
                             fontSize = 10.sp,
                             color = ZmColors.textSecondary,
                         )
@@ -241,7 +250,7 @@ fun NetworkProfilesScreen(vm: ZmViewModel, onBack: () -> Unit) {
                             color = ZmColors.accent,
                         )
                     }
-                    GhostButton("Изменить", modifier = Modifier.width(120.dp)) { pickerFor = profile }
+                    GhostButton(stringResource(R.string.np_edit), modifier = Modifier.width(120.dp)) { pickerFor = profile }
                 }
             }
         }
@@ -259,7 +268,7 @@ fun NetworkProfilesScreen(vm: ZmViewModel, onBack: () -> Unit) {
             onMakeFallback = {
                 NetworkProfiles.upsert(
                     context,
-                    profile.copy(matchKey = "*", kind = NetworkSnapshot.KIND_DEFAULT, label = "${profile.label} (запасной)"),
+                    profile.copy(matchKey = "*", kind = NetworkSnapshot.KIND_DEFAULT, label = context.getString(R.string.np_fallback_suffix, profile.label)),
                 )
                 pickerFor = null
                 refresh()
@@ -295,7 +304,7 @@ private fun StrategyPickerDialog(
                 io.github.robin19666.zapretmanager.ui.NewYearGarland(compact = true)
             }
             Text(title, style = MaterialTheme.typography.titleMedium)
-            Text("Выберите стратегию для этого профиля", fontSize = 11.sp, color = ZmColors.textSecondary)
+            Text(stringResource(R.string.np_pick_strategy), fontSize = 11.sp, color = ZmColors.textSecondary)
             Spacer(Modifier.height(8.dp))
             LazyColumn(Modifier.heightIn(max = 340.dp)) {
                 items(strategies, key = { it.id }) { strategy ->
@@ -317,11 +326,11 @@ private fun StrategyPickerDialog(
             }
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                GhostButton("Запасной", modifier = Modifier.weight(1f)) { onMakeFallback() }
-                GhostButton("Удалить", modifier = Modifier.weight(1f)) { onDelete() }
+                GhostButton(stringResource(R.string.np_fallback), modifier = Modifier.weight(1f)) { onMakeFallback() }
+                GhostButton(stringResource(R.string.np_delete), modifier = Modifier.weight(1f)) { onDelete() }
             }
             Spacer(Modifier.height(6.dp))
-            GhostButton("Отмена", modifier = Modifier.fillMaxWidth()) { onDismiss() }
+            GhostButton(stringResource(R.string.np_cancel), modifier = Modifier.fillMaxWidth()) { onDismiss() }
         }
     }
 }
