@@ -57,6 +57,8 @@ import io.github.robin19666.zapretmanager.ui.toast
 import io.github.robin19666.zapretmanager.ui.theme.ZmColors
 import io.github.robin19666.zapretmanager.ui.LocalNavBarInset
 import io.github.robin19666.zapretmanager.ui.LocalTopBarInset
+import androidx.compose.ui.res.stringResource
+import io.github.robin19666.zapretmanager.R
 
 @Composable
 fun TelegramScreen(
@@ -67,13 +69,11 @@ fun TelegramScreen(
     val context = LocalContext.current
     var port by rememberSaveable(settings.tgPort) { mutableStateOf(settings.tgPort.toString()) }
     var domain by rememberSaveable(settings.tgMaskingDomain) { mutableStateOf(settings.tgMaskingDomain) }
-    val routes = remember {
-        listOf(
-            "cf_proxy_ws" to "Cloudflare Proxy",
-            "direct_ws" to "Прямой WS",
-            "tcp_fallback" to "Прямой TCP",
-        )
-    }
+    val routes = listOf(
+        "cf_proxy_ws" to "Cloudflare Proxy",
+        "direct_ws" to stringResource(R.string.tg_route_direct_ws),
+        "tcp_fallback" to stringResource(R.string.tg_route_direct_tcp),
+    )
     var route by rememberSaveable(settings.tgRoute) { mutableStateOf(settings.tgRoute) }
     val link = remember(settings.tgPort, settings.tgMaskingDomain, settings.tgSecret) {
         TgConfig.tgLink(settings.tgPort, TgConfig.ensureSecret(context), settings.tgMaskingDomain)
@@ -84,7 +84,7 @@ fun TelegramScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
-            Text("Telegram-прокси", style = MaterialTheme.typography.headlineSmall)
+            Text(stringResource(R.string.tg_title), style = MaterialTheme.typography.headlineSmall)
         }
 
         item {
@@ -95,11 +95,11 @@ fun TelegramScreen(
                     Column(Modifier.weight(1f)) {
                         Text(
                             when (status.phase) {
-                                EnginePhase.RUNNING -> "Работает"
-                                EnginePhase.STARTING -> "Запуск…"
-                                EnginePhase.STOPPING -> "Остановка…"
-                                EnginePhase.ERROR -> "Ошибка"
-                                EnginePhase.STOPPED -> "Выключен"
+                                EnginePhase.RUNNING -> stringResource(R.string.tg_phase_running)
+                                EnginePhase.STARTING -> stringResource(R.string.tg_phase_starting)
+                                EnginePhase.STOPPING -> stringResource(R.string.tg_phase_stopping)
+                                EnginePhase.ERROR -> stringResource(R.string.tg_phase_error)
+                                EnginePhase.STOPPED -> stringResource(R.string.tg_phase_stopped)
                             },
                             style = MaterialTheme.typography.titleMedium,
                         )
@@ -110,7 +110,7 @@ fun TelegramScreen(
                         )
                     }
                     PrimaryButton(
-                        text = if (status.running) "Стоп" else "Старт",
+                        text = if (status.running) stringResource(R.string.tg_stop) else stringResource(R.string.tg_start),
                         modifier = Modifier.width(110.dp),
                         enabled = !status.busy,
                     ) { TgProxyController.toggle() }
@@ -118,22 +118,24 @@ fun TelegramScreen(
                 Spacer(Modifier.height(10.dp))
                 HorizontalDivider(color = ZmColors.divider)
                 Spacer(Modifier.height(8.dp))
-                KeyValueRow("Статус рантайма", status.runtimeStatus.ifBlank { "—" })
-                KeyValueRow("Исходящий маршрут", status.outbound.ifBlank { TgConfig.routeLabel(settings.tgRoute) })
-                KeyValueRow("Получено", Versions.humanBytes(status.bytesDown))
-                KeyValueRow("Отправлено", Versions.humanBytes(status.bytesUp))
+                KeyValueRow(stringResource(R.string.tg_runtime_status), status.runtimeStatus.ifBlank { "—" })
+                KeyValueRow(stringResource(R.string.tg_outbound), status.outbound.ifBlank { TgConfig.routeLabel(settings.tgRoute) })
+                KeyValueRow(stringResource(R.string.tg_received), Versions.humanBytes(status.bytesDown))
+                KeyValueRow(stringResource(R.string.tg_sent), Versions.humanBytes(status.bytesUp))
                 if (status.running && !status.routeReady) {
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        "Маршрут не подтверждён: ${status.runtimeStatus.ifBlank { "нет статуса" }}. " +
-                            "Telegram может не подключиться — нажмите «Подобрать маршрут».",
+                        stringResource(
+                            R.string.tg_route_not_ready,
+                            status.runtimeStatus.ifBlank { stringResource(R.string.tg_no_status) },
+                        ),
                         color = ZmColors.warn,
                         fontSize = 12.sp,
                     )
                 }
                 if (status.lastError.isNotBlank()) {
                     Text(
-                        "Ошибка рантайма: ${status.lastError}",
+                        stringResource(R.string.tg_runtime_error, status.lastError),
                         color = ZmColors.error,
                         fontSize = 11.sp,
                     )
@@ -142,7 +144,7 @@ fun TelegramScreen(
                     Text(status.message, color = ZmColors.error, fontSize = 12.sp)
                 }
                 Spacer(Modifier.height(8.dp))
-                GhostButton("Подобрать маршрут", modifier = Modifier.fillMaxWidth()) {
+                GhostButton(stringResource(R.string.tg_pick_route), modifier = Modifier.fillMaxWidth()) {
                     TgProxyController.restart()
                 }
             }
@@ -150,7 +152,7 @@ fun TelegramScreen(
 
         item {
             ZmCard {
-                SectionTitle("Подключение")
+                SectionTitle(stringResource(R.string.tg_connection))
                 Text(
                     link,
                     fontFamily = FontFamily.Monospace,
@@ -159,14 +161,14 @@ fun TelegramScreen(
                 )
                 Spacer(Modifier.height(10.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PrimaryButton("Применить", modifier = Modifier.weight(1f)) { context.openUrl(link) }
-                    GhostButton("Копировать", modifier = Modifier.weight(1f)) {
+                    PrimaryButton(stringResource(R.string.tg_apply), modifier = Modifier.weight(1f)) { context.openUrl(link) }
+                    GhostButton(stringResource(R.string.tg_copy), modifier = Modifier.weight(1f)) {
                         context.copyToClipboard("MTProto", link)
                     }
                 }
                 Spacer(Modifier.height(6.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    GhostButton("Ссылка t.me", modifier = Modifier.weight(1f)) {
+                    GhostButton(stringResource(R.string.tg_link_tme), modifier = Modifier.weight(1f)) {
                         context.openUrl(TgConfig.tmeLink(settings.tgPort, TgConfig.ensureSecret(context), settings.tgMaskingDomain))
                     }
                     GhostButton("SOCKS5", modifier = Modifier.weight(1f)) {
@@ -174,7 +176,15 @@ fun TelegramScreen(
                     }
                 }
                 Text(
-                    "Секрет: ${TgConfig.ensureSecret(context).take(8)}… · формат ${if (settings.tgMaskingDomain.isBlank()) "dd" else "ee (Fake TLS)"}",
+                    stringResource(
+                        R.string.tg_secret,
+                        TgConfig.ensureSecret(context).take(8),
+                        if (settings.tgMaskingDomain.isBlank()) {
+                            stringResource(R.string.tg_format_dd)
+                        } else {
+                            stringResource(R.string.tg_format_ee)
+                        },
+                    ),
                     fontSize = 11.sp,
                     color = ZmColors.textSecondary,
                     modifier = Modifier.padding(top = 8.dp),
@@ -191,13 +201,12 @@ fun TelegramScreen(
                 if (mismatch) {
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        "Секрет запущенного прокси не совпадает с приложением — Telegram не подключится. " +
-                            "Нажмите «Применить» после перезапуска прокси.",
+                        stringResource(R.string.tg_secret_mismatch),
                         fontSize = 11.sp,
                         color = ZmColors.error,
                     )
                     Spacer(Modifier.height(6.dp))
-                    GhostButton("Перезапустить прокси", modifier = Modifier.fillMaxWidth()) {
+                    GhostButton(stringResource(R.string.tg_restart_proxy), modifier = Modifier.fillMaxWidth()) {
                         TgProxyController.restart()
                     }
                 }
@@ -206,11 +215,11 @@ fun TelegramScreen(
 
         item {
             ZmCard {
-                SectionTitle("Параметры")
+                SectionTitle(stringResource(R.string.tg_params))
                 OutlinedTextField(
                     value = port,
                     onValueChange = { value -> port = value.filter { it.isDigit() }.take(5) },
-                    label = { Text("Порт") },
+                    label = { Text(stringResource(R.string.tg_port)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth(),
@@ -220,7 +229,7 @@ fun TelegramScreen(
                     ),
                 )
                 Spacer(Modifier.height(10.dp))
-                Text("Маршрут", fontSize = 12.sp, color = ZmColors.textSecondary)
+                Text(stringResource(R.string.tg_route), fontSize = 12.sp, color = ZmColors.textSecondary)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     routes.forEach { (value, label) ->
                         FilterChip(
@@ -238,8 +247,8 @@ fun TelegramScreen(
                 OutlinedTextField(
                     value = domain,
                     onValueChange = { domain = it.trim() },
-                    label = { Text("Домен маскировки (Fake TLS)") },
-                    placeholder = { Text("например www.google.com") },
+                    label = { Text(stringResource(R.string.tg_masking_domain)) },
+                    placeholder = { Text(stringResource(R.string.tg_masking_hint)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                     colors = OutlinedTextFieldDefaults.colors(
@@ -248,13 +257,13 @@ fun TelegramScreen(
                     ),
                 )
                 Text(
-                    "С доменом ссылка использует секрет ee…, без домена — dd…. Меняйте домен, только если прокси не подключается.",
+                    stringResource(R.string.tg_domain_note),
                     fontSize = 11.sp,
                     color = ZmColors.textSecondary,
                     modifier = Modifier.padding(top = 6.dp),
                 )
                 Spacer(Modifier.height(10.dp))
-                PrimaryButton("Сохранить и перезапустить", modifier = Modifier.fillMaxWidth()) {
+                PrimaryButton(stringResource(R.string.tg_save_restart), modifier = Modifier.fillMaxWidth()) {
                     val parsedPort = port.toIntOrNull()?.coerceIn(1024, 65535) ?: settings.tgPort
                     vm.updateSettings {
                         it.copy(tgPort = parsedPort, tgRoute = route, tgMaskingDomain = domain)
@@ -262,7 +271,7 @@ fun TelegramScreen(
                     if (status.running) {
                         TgProxyController.stop()
                     }
-                    context.toast("Сохранено — запустите прокси заново")
+                    context.toast(context.getString(R.string.tg_saved))
                 }
             }
         }
@@ -270,8 +279,8 @@ fun TelegramScreen(
         item {
             ZmCard {
                 SwitchRow(
-                    title = "Открывать Telegram при старте",
-                    subtitle = "Сразу предлагать подключение после запуска прокси",
+                    title = stringResource(R.string.tg_autoapply_title),
+                    subtitle = stringResource(R.string.tg_autoapply_sub),
                     checked = settings.tgAutoApply,
                     onCheckedChange = { value -> vm.updateSettings { it.copy(tgAutoApply = value) } },
                 )
@@ -283,41 +292,49 @@ fun TelegramScreen(
             var portCheck by remember { mutableStateOf<io.github.robin19666.zapretmanager.core.SiteCheck?>(null) }
             var checking by remember { mutableStateOf(false) }
             ZmCard {
-                SectionTitle("Диагностика")
-                KeyValueRow("Go-рантайм", "отдельный процесс :tg")
-                KeyValueRow("Порт", "127.0.0.1:${settings.tgPort}")
-                KeyValueRow("Выбранный маршрут", status.parsed["selected_backend"].orEmpty().ifBlank { "—" })
-                KeyValueRow("Фактический маршрут", status.parsed["actual_backend"].orEmpty().ifBlank { "—" })
+                SectionTitle(stringResource(R.string.tg_diagnostics))
+                KeyValueRow(stringResource(R.string.tg_go_runtime), stringResource(R.string.tg_tg_process))
+                KeyValueRow(stringResource(R.string.tg_port), "127.0.0.1:${settings.tgPort}")
+                KeyValueRow(stringResource(R.string.tg_selected_route), status.parsed["selected_backend"].orEmpty().ifBlank { "—" })
+                KeyValueRow(stringResource(R.string.tg_actual_route), status.parsed["actual_backend"].orEmpty().ifBlank { "—" })
                 if (status.routeReason.isNotBlank()) {
-                    KeyValueRow("Причина", status.routeReason)
+                    KeyValueRow(stringResource(R.string.tg_reason), status.routeReason)
                 }
                 if (portCheck != null) {
                     Text(
-                        "Проверка порта: ${if (portCheck!!.ok) "открыт" else "закрыт"} " +
-                            "(${portCheck!!.detail}, ${portCheck!!.millis} мс)",
+                        stringResource(
+                            R.string.tg_port_check,
+                            if (portCheck!!.ok) {
+                                stringResource(R.string.tg_port_open)
+                            } else {
+                                stringResource(R.string.tg_port_closed)
+                            },
+                            portCheck!!.detail,
+                            portCheck!!.millis,
+                        ),
                         fontSize = 11.sp,
                         color = if (portCheck!!.ok) ZmColors.accent else ZmColors.error,
                     )
                 }
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    GhostButton("Проверить порт", modifier = Modifier.weight(1f), enabled = !checking) {
+                    GhostButton(stringResource(R.string.tg_check_port), modifier = Modifier.weight(1f), enabled = !checking) {
                         checking = true
                         scope.launch {
                             portCheck = io.github.robin19666.zapretmanager.core.NetCheck.checkTgProxy(settings.tgPort)
                             checking = false
                         }
                     }
-                    GhostButton("Копировать отчёт", modifier = Modifier.weight(1f)) {
+                    GhostButton(stringResource(R.string.tg_copy_report), modifier = Modifier.weight(1f)) {
                         val crash = io.github.robin19666.zapretmanager.core.CrashLog.read(context)
                             .orEmpty()
                             .take(600)
                         val trace = io.github.robin19666.zapretmanager.core.TgTrace.tail(context, 10)
-                        context.copyToClipboard("Отчёт Telegram", tgReport(context, status, settings, crash, trace))
+                        context.copyToClipboard(context.getString(R.string.tg_report_clip), tgReport(context, status, settings, crash, trace))
                     }
                 }
                 Text(
-                    "Отчёт содержит статус рантайма и настройки без секрета — его можно приложить к issue.",
+                    stringResource(R.string.tg_report_note),
                     fontSize = 10.sp,
                     color = ZmColors.textSecondary,
                     modifier = Modifier.padding(top = 6.dp),
@@ -327,19 +344,18 @@ fun TelegramScreen(
 
         item {
             ZmCard {
-                Text("Как это работает", style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.tg_how), style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "Прокси слушает только локальный адрес. Трафик Telegram уходит на Cloudflare Proxy по WebSocket, " +
-                        "поэтому ограничения провайдера не мешают. Остальные приложения идут напрямую — прокси не является VPN.",
+                    stringResource(R.string.tg_how_text),
                     fontSize = 12.sp,
                     color = ZmColors.textSecondary,
                 )
                 Spacer(Modifier.height(6.dp))
                 Column(Modifier.background(ZmColors.surfaceHigh, RoundedCornerShape(10.dp)).padding(10.dp)) {
-                    Text("1. Включите прокси", fontSize = 11.sp)
-                    Text("2. Нажмите «Применить» и подтвердите в Telegram", fontSize = 11.sp)
-                    Text("3. Проверьте чаты: сообщения должны отправляться", fontSize = 11.sp)
+                    Text(stringResource(R.string.tg_step1), fontSize = 11.sp)
+                    Text(stringResource(R.string.tg_step2), fontSize = 11.sp)
+                    Text(stringResource(R.string.tg_step3), fontSize = 11.sp)
                 }
             }
         }
@@ -354,7 +370,7 @@ private fun tgReport(
     crash: String = "",
     trace: String = "",
 ): String = buildString {
-    appendLine("Zapret Manager Android / Telegram-прокси")
+    appendLine(context.getString(R.string.tg_report_title))
     appendLine("app: ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
     appendLine("android: ${android.os.Build.VERSION.RELEASE} (SDK ${android.os.Build.VERSION.SDK_INT})")
     appendLine("abis: ${android.os.Build.SUPPORTED_ABIS.joinToString()}")
