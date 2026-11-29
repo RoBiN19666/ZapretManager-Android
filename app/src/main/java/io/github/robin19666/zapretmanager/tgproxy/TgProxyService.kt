@@ -117,6 +117,19 @@ class TgProxyService : Service() {
     private val screenChanged = screenLock.newCondition()
     private var screenReceiver: BroadcastReceiver? = null
     private val handler = Handler(Looper.getMainLooper())
+
+    /**
+     * Когда прокси падает с ошибкой (порт заняли, сеть моргнула, Go-рантайм не
+     * поднялся), он раньше просто выключался и больше не поднимался: кнопка
+     * «Старт» оставалась, но авто-восстановление не срабатывало. Теперь делаем
+     * несколько попыток с нарастающей паузой, а «нужен» снимаем только когда
+     * попытки исчерпаны.
+     */
+    private var autoRetries = 0
+    private val retryDelays = longArrayOf(5_000L, 15_000L, 30_000L, 60_000L, 120_000L)
+    private val retryRunnable = Runnable {
+        if (!intentionalStop && !running) startProxy()
+    }
     private var queryReceiver: BroadcastReceiver? = null
 
     override fun onCreate() {
@@ -428,6 +441,7 @@ class TgProxyService : Service() {
             if (outbound.isNotBlank()) append(" · $outbound")
             append(" · ${attempt.name}")
         }
+        autoRetries = 0
         EngineMemory.setStartedAt(this, EngineMemory.KIND_TG, System.currentTimeMillis())
         sendState(EnginePhase.RUNNING, message, statusText)
         updateNotification(
@@ -638,6 +652,8 @@ class TgProxyService : Service() {
 
     private fun stopProxy() {
         if (stopping) return
+        handler.removeCallbacks(retryRunnable)
+        autoRetries = 0
         stopping = true
         intentionalStop = true
         starting.set(false)
@@ -660,13 +676,30 @@ class TgProxyService : Service() {
     private fun fail(message: String) {
         TgTrace.write(this, "FAIL: $message")
         LogBus.e("Telegram", message)
-        stopping = true
         running = false
-        intentionalStop = true
         starting.set(false)
+        sendState(EnginePhase.ERROR, message)
+
+        if (!intentionalStop && autoRetries < retryDelays.size) {
+            val delay = retryDelays[autoRetries]
+            autoRetries++
+            LogBus.i(
+                "Telegram",
+                "Перезапуск через ${delay / 1000} с (попытка $autoRetries из ${retryDelays.size})",
+            )
+            updateNotification(
+                "Telegram-прокси: повторный запуск",
+                "Через ${delay / 1000} с, попытка $autoRetries из ${retryDelays.size}",
+            )
+            handler.removeCallbacks(retryRunnable)
+            handler.postDelayed(retryRunnable, delay)
+            return
+        }
+
+        stopping = true
+        intentionalStop = true
         EngineMemory.setTgWanted(this, false)
         clearMarker()
-        sendState(EnginePhase.ERROR, message)
         updateNotification("Telegram-прокси не запущен", message)
         handler.post {
             ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
@@ -675,6 +708,7 @@ class TgProxyService : Service() {
     }
 
     override fun onDestroy() {
+        handler.removeCallbacks(retryRunnable)
         running = false
         stopping = true
         starting.set(false)

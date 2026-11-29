@@ -44,7 +44,11 @@ object LogExport {
     fun write(context: Context, now: Long = System.currentTimeMillis()): File {
         val file = File(dir(context), fileName(now))
         val body = LogBus.exportText().ifBlank { "(журнал пуст)" }
-        file.writeText(header(context, now) + "=== ЖУРНАЛ ===\n" + body + "\n")
+        // Журнал Telegram-прокси живёт в процессе :tg и в UI-журнал не попадает —
+        // добавляем его трассу, иначе ошибки прокси в отчёте не видно.
+        val trace = runCatching { TgTrace.tail(context, 60) }.getOrDefault("")
+        val traceBlock = if (trace.isBlank()) "" else "\n=== ТРАССА TELEGRAM ===\n" + trace + "\n"
+        file.writeText(header(context, now) + "=== ЖУРНАЛ ===\n" + body + "\n" + traceBlock)
         trimOld(context)
         return file
     }
