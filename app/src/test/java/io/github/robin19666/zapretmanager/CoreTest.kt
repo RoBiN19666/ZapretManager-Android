@@ -495,11 +495,18 @@ class PowerTest {
     @Test
     fun hintNamesRealScreensForXiaomi() {
         val power = io.github.robin19666.zapretmanager.core.Power
-        val hint = power.vendorHintFor(io.github.robin19666.zapretmanager.core.VendorFamily.XIAOMI)
-        assertTrue(hint.contains("Экономия заряда"))
-        assertTrue(hint.contains("Автозапуск"))
-        val stock = power.vendorHintFor(io.github.robin19666.zapretmanager.core.VendorFamily.OTHER)
-        assertTrue(stock.contains("Без ограничений"))
+        assertEquals(
+            io.github.robin19666.zapretmanager.R.string.power_hint_xiaomi,
+            power.vendorHintRes(io.github.robin19666.zapretmanager.core.VendorFamily.XIAOMI),
+        )
+        assertEquals(
+            io.github.robin19666.zapretmanager.R.string.power_hint_generic,
+            power.vendorHintRes(io.github.robin19666.zapretmanager.core.VendorFamily.OTHER),
+        )
+        // Все прошивки должны иметь свою подсказку и не повторяться.
+        val all = io.github.robin19666.zapretmanager.core.VendorFamily.entries
+            .map { power.vendorHintRes(it) }
+        assertEquals(all.size, all.toSet().size)
     }
 }
 

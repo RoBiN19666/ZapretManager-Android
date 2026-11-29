@@ -98,30 +98,21 @@ object Power {
     fun vendorHint(
         context: Context,
         family: VendorFamily = vendorFamily(),
-    ): String = vendorHintFor(family)
+    ): String = context.getString(vendorHintRes(family))
 
-    /** Чистая часть подсказки — без контекста, покрыта тестами. */
-    internal fun vendorHintFor(family: VendorFamily): String = when (family) {
-        VendorFamily.XIAOMI ->
-            "HyperOS/MIUI: «Приложения → Zapret Manager → Экономия заряда → Без ограничений» " +
-                "и «Контроль активности → Автозапуск» (иначе система выгружает сервис)."
-        VendorFamily.HUAWEI ->
-            "EMUI/HarmonyOS: «Батарея → Запуск приложений» — включите автозапуск и " +
-                "снимите галочку «управлять автоматически»."
-        VendorFamily.SAMSUNG ->
-            "One UI: «Батарея → Ограничения фоновой активности» — уберите приложение из списка " +
-                "спящих, «Батарея → Режим энергосбережения» — не ограничивать."
-        VendorFamily.OPPO ->
-            "ColorOS/realme UI: «Батарея → Энергосбережение для приложений» и " +
-                "«Автозапуск» (или «Разрешения → Автозапуск»)."
-        VendorFamily.VIVO ->
-            "FuntouchOS/OriginOS: «Батарея → Фоновый запуск» и «Автозапуск» в i-менеджере."
-        VendorFamily.MEIZU ->
-            "Flyme: «Безопасность → Разрешения → Автозапуск» и «Батарея → Управление энергией»."
-        VendorFamily.ASUS ->
-            "ZenUI: «Батарея → Автозапуск» и «Менеджер питания → Разрешить в фоне»."
-        VendorFamily.OTHER ->
-            "Система: «Батарея → Без ограничений» для этого приложения."
+    /**
+     * Чистая часть подсказки: только сопоставление прошивки с ресурсом, без
+     * контекста — так её можно проверять тестами, а текст держать в strings.xml.
+     */
+    internal fun vendorHintRes(family: VendorFamily): Int = when (family) {
+        VendorFamily.XIAOMI -> R.string.power_hint_xiaomi
+        VendorFamily.HUAWEI -> R.string.power_hint_huawei
+        VendorFamily.SAMSUNG -> R.string.power_hint_samsung
+        VendorFamily.OPPO -> R.string.power_hint_oppo
+        VendorFamily.VIVO -> R.string.power_hint_vivo
+        VendorFamily.MEIZU -> R.string.power_hint_meizu
+        VendorFamily.ASUS -> R.string.power_hint_asus
+        VendorFamily.OTHER -> R.string.power_hint_generic
     }
 
     /**
