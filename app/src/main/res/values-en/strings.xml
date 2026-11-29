@@ -346,4 +346,24 @@
     <string name="diag_rerun">Run again</string>
     <string name="diag_copy_report">Copy report</string>
     <string name="diag_clip">Diagnostics</string>
+    <string name="hosts_title">Domains for acceleration</string>
+    <string name="hosts_sub">Whitelist: accelerate only the selected sites</string>
+    <string name="hosts_mode">Mode</string>
+    <string name="hosts_all">All domains</string>
+    <string name="hosts_only">List only</string>
+    <string name="hosts_only_hint">Acceleration applies only to domains from the list, the rest go directly. Changes take effect after restarting acceleration.</string>
+    <string name="hosts_all_hint">Acceleration applies to all sites (default).</string>
+    <string name="hosts_add">Add domain</string>
+    <string name="hosts_add_action">Add</string>
+    <string name="hosts_added">Domain added</string>
+    <string name="hosts_add_failed">Empty or already in the list</string>
+    <string name="hosts_clear">Clear</string>
+    <string name="hosts_cleared">List cleared</string>
+    <string name="hosts_add_base">Add default domains</string>
+    <string name="hosts_base_added">Domains added: %1$d</string>
+    <string name="hosts_base_exists">Default domains are already in the list</string>
+    <string name="hosts_base_hint">YouTube, Instagram, Discord, Telegram, Twitter/X, TikTok, OpenAI and other popular services.</string>
+    <string name="hosts_list">In the list (%1$d)</string>
+    <string name="hosts_empty">The list is empty. While it is empty, “list only” does not restrict acceleration.</string>
+    <string name="hosts_delete">Delete</string>
 </resources>

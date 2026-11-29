@@ -346,4 +346,24 @@
     <string name="diag_rerun">Прогнать заново</string>
     <string name="diag_copy_report">Копировать отчёт</string>
     <string name="diag_clip">Диагностика</string>
+    <string name="hosts_title">Домены для ускорения</string>
+    <string name="hosts_sub">Белый список: ускорение только для выбранных сайтов</string>
+    <string name="hosts_mode">Режим</string>
+    <string name="hosts_all">Все домены</string>
+    <string name="hosts_only">Только из списка</string>
+    <string name="hosts_only_hint">Ускорение применяется только к доменам из списка, остальные идут напрямую. Изменения действуют после перезапуска ускорения.</string>
+    <string name="hosts_all_hint">Ускорение применяется ко всем сайтам (по умолчанию).</string>
+    <string name="hosts_add">Добавить домен</string>
+    <string name="hosts_add_action">Добавить</string>
+    <string name="hosts_added">Домен добавлен</string>
+    <string name="hosts_add_failed">Пустой или уже есть в списке</string>
+    <string name="hosts_clear">Очистить</string>
+    <string name="hosts_cleared">Список очищен</string>
+    <string name="hosts_add_base">Добавить базовые домены</string>
+    <string name="hosts_base_added">Добавлено доменов: %1$d</string>
+    <string name="hosts_base_exists">Базовые домены уже в списке</string>
+    <string name="hosts_base_hint">YouTube, Instagram, Discord, Telegram, Twitter/X, TikTok, OpenAI и другие популярные сервисы.</string>
+    <string name="hosts_list">В списке (%1$d)</string>
+    <string name="hosts_empty">Список пуст. Пока он пуст, режим «только из списка» не ограничивает ускорение.</string>
+    <string name="hosts_delete">Удалить</string>
 </resources>

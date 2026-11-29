@@ -42,6 +42,8 @@ import io.github.robin19666.zapretmanager.ui.toast
 import io.github.robin19666.zapretmanager.ui.theme.ZmColors
 import io.github.robin19666.zapretmanager.ui.LocalNavBarInset
 import io.github.robin19666.zapretmanager.ui.LocalTopBarInset
+import androidx.compose.ui.res.stringResource
+import io.github.robin19666.zapretmanager.R
 
 @Composable
 fun HostsScreen(vm: ZmViewModel, onBack: () -> Unit) {
@@ -61,12 +63,12 @@ fun HostsScreen(vm: ZmViewModel, onBack: () -> Unit) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Назад", tint = ZmColors.textSecondary)
+                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.set_back), tint = ZmColors.textSecondary)
                 }
                 Column(Modifier.weight(1f)) {
-                    Text("Домены для ускорения", style = MaterialTheme.typography.headlineSmall)
+                    Text(stringResource(R.string.hosts_title), style = MaterialTheme.typography.headlineSmall)
                     Text(
-                        "Белый список: ускорение только для выбранных сайтов",
+                        stringResource(R.string.hosts_sub),
                         fontSize = 12.sp,
                         color = ZmColors.textSecondary,
                     )
@@ -76,12 +78,12 @@ fun HostsScreen(vm: ZmViewModel, onBack: () -> Unit) {
 
         item {
             ZmCard {
-                SectionTitle("Режим")
+                SectionTitle(stringResource(R.string.hosts_mode))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(
                         selected = settings.hostsMode == Hosts.HOSTS_ALL,
                         onClick = { vm.updateSettings { it.copy(hostsMode = Hosts.HOSTS_ALL) } },
-                        label = { Text("Все домены", fontSize = 11.sp) },
+                        label = { Text(stringResource(R.string.hosts_all), fontSize = 11.sp) },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = ZmColors.accent.copy(alpha = 0.18f),
                             selectedLabelColor = ZmColors.accent,
@@ -90,7 +92,7 @@ fun HostsScreen(vm: ZmViewModel, onBack: () -> Unit) {
                     FilterChip(
                         selected = settings.hostsMode == Hosts.HOSTS_ONLY,
                         onClick = { vm.updateSettings { it.copy(hostsMode = Hosts.HOSTS_ONLY) } },
-                        label = { Text("Только из списка", fontSize = 11.sp) },
+                        label = { Text(stringResource(R.string.hosts_only), fontSize = 11.sp) },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = ZmColors.accent.copy(alpha = 0.18f),
                             selectedLabelColor = ZmColors.accent,
@@ -99,10 +101,9 @@ fun HostsScreen(vm: ZmViewModel, onBack: () -> Unit) {
                 }
                 Text(
                     if (settings.hostsMode == Hosts.HOSTS_ONLY) {
-                        "Ускорение применяется только к доменам из списка, остальные идут напрямую. " +
-                            "Изменения действуют после перезапуска ускорения."
+                        stringResource(R.string.hosts_only_hint)
                     } else {
-                        "Ускорение применяется ко всем сайтам (по умолчанию)."
+                        stringResource(R.string.hosts_all_hint)
                     },
                     fontSize = 10.sp,
                     color = ZmColors.textSecondary,
@@ -113,7 +114,7 @@ fun HostsScreen(vm: ZmViewModel, onBack: () -> Unit) {
 
         item {
             ZmCard {
-                SectionTitle("Добавить домен")
+                SectionTitle(stringResource(R.string.hosts_add))
                 OutlinedTextField(
                     value = input,
                     onValueChange = { input = it },
@@ -127,31 +128,36 @@ fun HostsScreen(vm: ZmViewModel, onBack: () -> Unit) {
                 )
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PrimaryButton("Добавить", modifier = Modifier.weight(1f)) {
+                    PrimaryButton(stringResource(R.string.hosts_add_action), modifier = Modifier.weight(1f)) {
                         val added = Hosts.add(context, input)
                         if (added) {
                             input = ""
                             refresh()
-                            context.toast("Домен добавлен")
+                            context.toast(context.getString(R.string.hosts_added))
                         } else {
-                            context.toast("Пустой или уже есть в списке")
+                            context.toast(context.getString(R.string.hosts_add_failed))
                         }
                     }
-                    GhostButton("Очистить", modifier = Modifier.width(120.dp)) {
+                    GhostButton(stringResource(R.string.hosts_clear), modifier = Modifier.width(120.dp)) {
                         Hosts.save(context, emptyList())
                         refresh()
-                        context.toast("Список очищен")
+                        context.toast(context.getString(R.string.hosts_cleared))
                     }
                 }
                 Spacer(Modifier.height(6.dp))
-                GhostButton("Добавить базовые домены", modifier = Modifier.fillMaxWidth()) {
+                GhostButton(stringResource(R.string.hosts_add_base), modifier = Modifier.fillMaxWidth()) {
                     val added = Hosts.addDefaults(context)
                     refresh()
-                    context.toast(if (added > 0) "Добавлено доменов: $added" else "Базовые домены уже в списке")
+                    context.toast(
+                        if (added > 0) {
+                            context.getString(R.string.hosts_base_added, added)
+                        } else {
+                            context.getString(R.string.hosts_base_exists)
+                        },
+                    )
                 }
                 Text(
-                    "YouTube, Instagram, Discord, Telegram, Twitter/X, TikTok, OpenAI и другие " +
-                        "популярные сервисы.",
+                    stringResource(R.string.hosts_base_hint),
                     fontSize = 10.sp,
                     color = ZmColors.textSecondary,
                     modifier = Modifier.padding(top = 4.dp),
@@ -159,13 +165,13 @@ fun HostsScreen(vm: ZmViewModel, onBack: () -> Unit) {
             }
         }
 
-        item { SectionTitle("В списке (${domains.size})") }
+        item { SectionTitle(stringResource(R.string.hosts_list, domains.size)) }
 
         if (domains.isEmpty()) {
             item {
                 ZmCard {
                     Text(
-                        "Список пуст. Пока он пуст, режим «только из списка» не ограничивает ускорение.",
+                        stringResource(R.string.hosts_empty),
                         fontSize = 11.sp,
                         color = ZmColors.textSecondary,
                     )
@@ -177,7 +183,7 @@ fun HostsScreen(vm: ZmViewModel, onBack: () -> Unit) {
             ZmCard {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(domain, fontSize = 13.sp, modifier = Modifier.weight(1f))
-                    GhostButton("Удалить", modifier = Modifier.width(120.dp)) {
+                    GhostButton(stringResource(R.string.hosts_delete), modifier = Modifier.width(120.dp)) {
                         Hosts.remove(context, domain)
                         refresh()
                     }
