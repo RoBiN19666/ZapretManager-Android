@@ -456,4 +456,7 @@
     <string name="hosts_summary_only_count">ускорение только для %1$d доменов</string>
     <string name="hosts_summary_all_empty">ускорение для всех доменов</string>
     <string name="hosts_summary_all_count">ускорение для всех · в списке %1$d</string>
+    <string name="tg_regen">Новый ключ</string>
+    <string name="tg_regen_done">Ключ обновлён — примените новую ссылку в Telegram</string>
+    <string name="tg_regen_note">Старая ссылка перестанет работать: после смены ключа примените новую.</string>
 </resources>

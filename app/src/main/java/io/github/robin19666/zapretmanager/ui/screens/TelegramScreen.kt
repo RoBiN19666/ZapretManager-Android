@@ -59,6 +59,7 @@ import io.github.robin19666.zapretmanager.ui.LocalNavBarInset
 import io.github.robin19666.zapretmanager.ui.LocalTopBarInset
 import androidx.compose.ui.res.stringResource
 import io.github.robin19666.zapretmanager.R
+import io.github.robin19666.zapretmanager.core.LogBus
 
 @Composable
 fun TelegramScreen(
@@ -175,6 +176,19 @@ fun TelegramScreen(
                         context.openUrl(TgConfig.socksLink(settings.tgPort))
                     }
                 }
+                Spacer(Modifier.height(6.dp))
+                GhostButton(stringResource(R.string.tg_regen), modifier = Modifier.fillMaxWidth()) {
+                    val fresh = TgSecret.regenerate(context)
+                    LogBus.i("Telegram", "Ключ перегенерирован: ${TgSecret.fingerprint(fresh)}")
+                    if (status.running) TgProxyController.restart()
+                    context.toast(context.getString(R.string.tg_regen_done))
+                }
+                Text(
+                    stringResource(R.string.tg_regen_note),
+                    fontSize = 10.sp,
+                    color = ZmColors.textSecondary,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
                 Text(
                     stringResource(
                         R.string.tg_secret,

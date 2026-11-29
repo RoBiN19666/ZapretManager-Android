@@ -180,6 +180,9 @@ fun EngineRow(
             .clip(RoundedCornerShape(14.dp))
             .background(container)
             .border(1.dp, borderColor, RoundedCornerShape(14.dp))
+            // Тап по любому месту строки переключает движок: попасть по самому
+            // выключателю на ходу неудобно, а раньше работал только он.
+            .clickable(enabled = enabled, role = Role.Switch) { onCheckedChange(!checked) }
             .padding(horizontal = 10.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

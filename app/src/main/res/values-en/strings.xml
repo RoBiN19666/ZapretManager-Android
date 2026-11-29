@@ -456,4 +456,7 @@
     <string name="hosts_summary_only_count">acceleration only for %1$d domains</string>
     <string name="hosts_summary_all_empty">acceleration for all domains</string>
     <string name="hosts_summary_all_count">acceleration for all · %1$d in the list</string>
+    <string name="tg_regen">New key</string>
+    <string name="tg_regen_done">Key updated — apply the new link in Telegram</string>
+    <string name="tg_regen_note">The old link stops working: apply the new one after regenerating the key.</string>
 </resources>
