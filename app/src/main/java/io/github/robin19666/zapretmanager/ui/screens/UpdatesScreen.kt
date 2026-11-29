@@ -51,6 +51,8 @@ import io.github.robin19666.zapretmanager.ui.openUrl
 import io.github.robin19666.zapretmanager.ui.theme.ZmColors
 import io.github.robin19666.zapretmanager.ui.LocalNavBarInset
 import io.github.robin19666.zapretmanager.ui.LocalTopBarInset
+import androidx.compose.ui.res.stringResource
+import io.github.robin19666.zapretmanager.R
 
 @Composable
 fun UpdatesScreen(
@@ -80,13 +82,13 @@ fun UpdatesScreen(
     ) {
         if (showHeader) {
             item {
-                Text("Обновления", style = MaterialTheme.typography.headlineSmall)
+                Text(stringResource(R.string.upd_title), style = MaterialTheme.typography.headlineSmall)
             }
         }
 
         item {
             ZmCard {
-                SectionTitle("Приложение")
+                SectionTitle(stringResource(R.string.upd_app))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("Zapret Manager ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleMedium)
@@ -105,7 +107,7 @@ fun UpdatesScreen(
                 Spacer(Modifier.height(10.dp))
                 if (update == null) {
                     Text(
-                        if (state.checking) "Проверяю релизы…" else "Обновлений нет",
+                        if (state.checking) stringResource(R.string.upd_checking_releases) else stringResource(R.string.upd_none),
                         fontSize = 12.sp,
                         color = ZmColors.textSecondary,
                     )
@@ -113,27 +115,27 @@ fun UpdatesScreen(
                     HorizontalDivider(color = ZmColors.divider)
                     Spacer(Modifier.height(10.dp))
                     Text(
-                        "Доступна версия ${update.version}",
+                        stringResource(R.string.upd_available, update.version),
                         color = ZmColors.accent,
                         fontWeight = FontWeight.SemiBold,
                     )
                     Spacer(Modifier.height(8.dp))
                     if (!canInstall) {
                         Text(
-                            "Нужно разрешить установку из этого источника",
+                            stringResource(R.string.upd_need_install_perm),
                             fontSize = 12.sp,
                             color = ZmColors.warn,
                         )
                         Spacer(Modifier.height(6.dp))
-                        PrimaryButton("Разрешить установку", modifier = Modifier.fillMaxWidth()) {
+                        PrimaryButton(stringResource(R.string.upd_allow_install), modifier = Modifier.fillMaxWidth()) {
                             runCatching { context.startActivity(UpdateManager.installPermissionIntent(context)) }
                         }
                     } else {
                         PrimaryButton(
                             text = when {
-                                state.updating -> "Скачивание…"
-                                state.downloaded -> "Установить"
-                                else -> "Скачать и установить"
+                                state.updating -> stringResource(R.string.upd_downloading)
+                                state.downloaded -> stringResource(R.string.upd_install)
+                                else -> stringResource(R.string.upd_download_install)
                             },
                             modifier = Modifier.fillMaxWidth(),
                             enabled = !state.updating,
@@ -144,7 +146,7 @@ fun UpdatesScreen(
                         if (state.downloaded) {
                             Spacer(Modifier.height(6.dp))
                             Text(
-                                "APK уже скачан — можно установить без повторной загрузки",
+                                stringResource(R.string.upd_apk_cached),
                                 fontSize = 11.sp,
                                 color = ZmColors.textSecondary,
                             )
@@ -163,7 +165,7 @@ fun UpdatesScreen(
                     if (update.notes.isNotBlank()) {
                         Spacer(Modifier.height(8.dp))
                         GhostButton(
-                            text = if (showNotes) "Скрыть описание" else "Что нового",
+                            text = if (showNotes) stringResource(R.string.upd_hide_notes) else stringResource(R.string.upd_whats_new),
                             modifier = Modifier.fillMaxWidth(),
                         ) { showNotes = !showNotes }
                         if (showNotes) {
@@ -181,9 +183,9 @@ fun UpdatesScreen(
                     Spacer(Modifier.height(6.dp))
                     Text(
                         if (state.message.contains("Подтвердите установку")) {
-                            "Открылся системный установщик — подтвердите обновление и откройте приложение вручную."
+                            stringResource(R.string.upd_confirm_install)
                         } else {
-                            "После установки откройте Zapret Manager вручную и включите движки."
+                            stringResource(R.string.upd_after_install)
                         },
                         fontSize = 10.sp,
                         color = ZmColors.textSecondary,
@@ -195,15 +197,15 @@ fun UpdatesScreen(
         item {
             ZmCard {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    SectionTitle("Компоненты", modifier = Modifier.weight(1f))
+                    SectionTitle(stringResource(R.string.upd_components), modifier = Modifier.weight(1f))
                     Text(
-                        if (state.lastCheck > 0) "проверено" else "",
+                        if (state.lastCheck > 0) stringResource(R.string.upd_checked) else "",
                         fontSize = 10.sp,
                         color = ZmColors.textSecondary,
                     )
                 }
                 if (state.components.isEmpty()) {
-                    Text("Нажмите «Проверить обновления»", fontSize = 12.sp, color = ZmColors.textSecondary)
+                    Text(stringResource(R.string.upd_press_check), fontSize = 12.sp, color = ZmColors.textSecondary)
                 }
                 state.components.forEachIndexed { index, component ->
                     if (index > 0) HorizontalDivider(color = ZmColors.divider, modifier = Modifier.padding(vertical = 8.dp))
@@ -212,12 +214,12 @@ fun UpdatesScreen(
                 Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     PrimaryButton(
-                        text = if (state.checking) "Проверка…" else "Проверить",
+                        text = if (state.checking) stringResource(R.string.upd_checking) else stringResource(R.string.upd_check),
                         modifier = Modifier.weight(1f),
                         enabled = !state.checking && !state.updating,
                     ) { vm.refreshUpdates() }
                     GhostButton(
-                        text = "Обновить",
+                        text = stringResource(R.string.upd_update),
                         modifier = Modifier.weight(1f),
                         enabled = !state.checking && !state.updating,
                     ) { vm.updateEverything() }
@@ -230,23 +232,27 @@ fun UpdatesScreen(
                 Text(
                     state.message,
                     fontSize = 12.sp,
-                    color = if (state.message.startsWith("Ошибка")) ZmColors.error else ZmColors.textSecondary,
+                    color = if (state.message.startsWith(context.getString(R.string.upd_error_prefix))) {
+                        ZmColors.error
+                    } else {
+                        ZmColors.textSecondary
+                    },
                 )
             }
         }
 
         item {
             ZmCard {
-                SectionTitle("Автоматически")
+                SectionTitle(stringResource(R.string.upd_auto))
                 SwitchRow(
-                    title = "Проверять обновления при старте",
-                    subtitle = "Не чаще раза в 12 часов",
+                    title = stringResource(R.string.upd_check_on_start),
+                    subtitle = stringResource(R.string.upd_check_on_start_sub),
                     checked = updateSettings.checkUpdatesOnStart,
                     onCheckedChange = { value -> vm.updateSettings { it.copy(checkUpdatesOnStart = value) } },
                 )
                 SwitchRow(
-                    title = "Автообновление компонентов",
-                    subtitle = "Стратегии и списки сайтов без участия пользователя",
+                    title = stringResource(R.string.upd_auto_components),
+                    subtitle = stringResource(R.string.upd_auto_components_sub),
                     checked = updateSettings.autoUpdateComponents,
                     onCheckedChange = { value -> vm.updateSettings { it.copy(autoUpdateComponents = value) } },
                 )
@@ -255,13 +261,10 @@ fun UpdatesScreen(
 
         item {
             ZmCard {
-                Text("Как обновляется", style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.upd_how), style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "• Стратегии и списки сайтов — из репозитория ByeByeDPI (используются в движке ускорения).\n" +
-                        "• Пул Cloudflare-доменов — из Flowseal/tg-ws-proxy.\n" +
-                        "• Движки byedpi и libtgwsproxy собираются в APK, поэтому обновляются вместе с приложением.\n" +
-                        "• APK проверяется по SHA-256 и подписи перед установкой.",
+                    stringResource(R.string.upd_how_text),
                     fontSize = 12.sp,
                     color = ZmColors.textSecondary,
                 )
@@ -272,13 +275,16 @@ fun UpdatesScreen(
 
 @Composable
 private fun ComponentRow(component: ComponentInfo, busy: Boolean, onUpdate: () -> Unit) {
+    val context = LocalContext.current
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(component.title, style = MaterialTheme.typography.bodyMedium)
             Text(component.description, fontSize = 11.sp, color = ZmColors.textSecondary)
             val versionText = buildString {
-                append("установлено: ${component.localVersion}")
-                if (!component.remoteVersion.isNullOrBlank()) append(" · доступно: ${component.remoteVersion}")
+                append(context.getString(R.string.upd_installed_version, component.localVersion))
+                if (!component.remoteVersion.isNullOrBlank()) {
+                    append(context.getString(R.string.upd_available_version, component.remoteVersion))
+                }
             }
             Text(versionText, fontSize = 10.sp, color = ZmColors.textSecondary)
             if (component.note.isNotBlank()) {
@@ -286,14 +292,22 @@ private fun ComponentRow(component: ComponentInfo, busy: Boolean, onUpdate: () -
             }
         }
         when {
-            component.builtin -> Text("встроен", fontSize = 11.sp, color = ZmColors.textSecondary)
+            component.builtin -> Text(stringResource(R.string.upd_builtin), fontSize = 11.sp, color = ZmColors.textSecondary)
             component.status == ComponentStatus.UPDATE_AVAILABLE -> PrimaryButton(
-                text = "Обновить",
+                text = stringResource(R.string.upd_update),
                 modifier = Modifier.width(104.dp),
                 enabled = !busy,
             ) { onUpdate() }
-            component.status == ComponentStatus.UP_TO_DATE -> Text("актуально", fontSize = 11.sp, color = ZmColors.accent)
-            component.status == ComponentStatus.ERROR -> Text("ошибка", fontSize = 11.sp, color = ZmColors.error)
+            component.status == ComponentStatus.UP_TO_DATE -> Text(
+                stringResource(R.string.upd_up_to_date),
+                fontSize = 11.sp,
+                color = ZmColors.accent,
+            )
+            component.status == ComponentStatus.ERROR -> Text(
+                stringResource(R.string.upd_error),
+                fontSize = 11.sp,
+                color = ZmColors.error,
+            )
             else -> Text("—", fontSize = 11.sp, color = ZmColors.textSecondary)
         }
     }

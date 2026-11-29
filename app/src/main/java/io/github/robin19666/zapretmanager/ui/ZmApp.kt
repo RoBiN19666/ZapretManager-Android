@@ -110,7 +110,7 @@ fun ZmApp(vm: ZmViewModel) {
         if (result.resultCode == Activity.RESULT_OK) {
             DpiEngine.startNow()
         } else {
-            context.toast("Без разрешения VPN ускорение не включить")
+            context.toast(context.getString(R.string.dlg_vpn_needed))
         }
     }
 
@@ -136,7 +136,7 @@ fun ZmApp(vm: ZmViewModel) {
                 showPowerDialog = false
                 vm.updateSettings { it.copy(powerPromptShown = true) }
             },
-            title = { Text("Разрешите работу в фоне") },
+            title = { Text(stringResource(R.string.dlg_allow_background)) },
             text = {
                 Column {
                     if (LocalNewYear.current) NewYearGarland(compact = true)
@@ -154,19 +154,19 @@ fun ZmApp(vm: ZmViewModel) {
                         Power.openAutostartSettings(context)
                         vm.updateSettings { it.copy(powerPromptShown = true) }
                         showPowerDialog = false
-                    }) { Text("Автозапуск") }
+                    }) { Text(stringResource(R.string.dlg_autostart)) }
                     TextButton(onClick = {
                         Power.openPowerSettings(context)
                         vm.updateSettings { it.copy(powerPromptShown = true) }
                         showPowerDialog = false
-                    }) { Text("Батарея") }
+                    }) { Text(stringResource(R.string.dlg_battery)) }
                 }
             },
             dismissButton = {
                 TextButton(onClick = {
                     vm.updateSettings { it.copy(powerPromptShown = true) }
                     showPowerDialog = false
-                }) { Text("Позже") }
+                }) { Text(stringResource(R.string.dlg_later)) }
             },
         )
     }
@@ -323,14 +323,14 @@ fun ZmApp(vm: ZmViewModel) {
                     .padding(18.dp),
             ) {
                 if (LocalNewYear.current) NewYearGarland(compact = true)
-                Text("Идёт обновление…", style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.dlg_updating), style = MaterialTheme.typography.titleMedium)
                 Text(
-                    "Открыт системный установщик — подтвердите установку.",
+                    stringResource(R.string.dlg_installer_hint),
                     fontSize = 12.sp,
                     color = ZmColors.textSecondary,
                     modifier = Modifier.padding(vertical = 10.dp),
                 )
-                PrimaryButton("Понятно", modifier = Modifier.fillMaxWidth()) {
+                PrimaryButton(stringResource(R.string.dlg_got_it), modifier = Modifier.fillMaxWidth()) {
                     vm.dismissInstallerNotice()
                 }
             }
