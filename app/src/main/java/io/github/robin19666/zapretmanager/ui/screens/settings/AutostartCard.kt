@@ -19,59 +19,69 @@ import io.github.robin19666.zapretmanager.ui.SwitchRow
 import io.github.robin19666.zapretmanager.ui.ZmCard
 import io.github.robin19666.zapretmanager.ui.ZmViewModel
 import io.github.robin19666.zapretmanager.ui.theme.ZmColors
+import androidx.compose.ui.res.stringResource
+import io.github.robin19666.zapretmanager.R
 
 /** Раздел «Автозапуск»: загрузка, открытие приложения и расписание. */
 @Composable
 internal fun AutostartCard(settings: AppSettings, vm: ZmViewModel) {
     ZmCard {
-        SectionTitle("Автозапуск")
+        SectionTitle(stringResource(R.string.auto_title))
         SwitchRow(
-            title = "Ускорение соединения при загрузке",
-            subtitle = "Требуется ранее выданное VPN-разрешение",
+            title = stringResource(R.string.auto_launch_dpi),
+            subtitle = stringResource(R.string.auto_launch_dpi_sub),
             checked = settings.autostartDpi,
             onCheckedChange = { value -> vm.updateSettings { it.copy(autostartDpi = value) } },
         )
         SwitchRow(
-            title = "Telegram-прокси при загрузке",
+            title = stringResource(R.string.auto_launch_tg),
             checked = settings.autostartTg,
             onCheckedChange = { value -> vm.updateSettings { it.copy(autostartTg = value) } },
         )
         SwitchRow(
-            title = "Ускорение соединения при открытии приложения",
-            subtitle = "Если VPN-разрешение уже выдано",
+            title = stringResource(R.string.auto_open_dpi),
+            subtitle = stringResource(R.string.auto_open_dpi_sub),
             checked = settings.autostartOnLaunch,
             onCheckedChange = { value -> vm.updateSettings { it.copy(autostartOnLaunch = value) } },
         )
         SwitchRow(
-            title = "Telegram-прокси при открытии приложения",
-            subtitle = "Сразу поднимать локальный MTProto-прокси",
+            title = stringResource(R.string.auto_open_tg),
+            subtitle = stringResource(R.string.auto_open_tg_sub),
             checked = settings.autostartTgOnLaunch,
             onCheckedChange = { value -> vm.updateSettings { it.copy(autostartTgOnLaunch = value) } },
         )
         SwitchRow(
-            title = "Работать по расписанию",
-            subtitle = "Вне окна обход выключается, в окне включается обратно",
+            title = stringResource(R.string.auto_schedule),
+            subtitle = stringResource(R.string.auto_schedule_sub),
             checked = settings.scheduleEnabled,
             onCheckedChange = { value -> vm.updateSettings { it.copy(scheduleEnabled = value) } },
         )
         if (settings.scheduleEnabled) {
             TimeRow(
-                title = "Включать с",
+                title = stringResource(R.string.auto_schedule_from),
                 minutes = settings.scheduleFrom,
                 onPick = { value -> vm.updateSettings { it.copy(scheduleFrom = value) } },
             )
             TimeRow(
-                title = "Выключать до",
+                title = stringResource(R.string.auto_schedule_to),
                 minutes = settings.scheduleTo,
                 onPick = { value -> vm.updateSettings { it.copy(scheduleTo = value) } },
             )
             Text(
                 if (settings.scheduleFrom == settings.scheduleTo) {
-                    "Окно нулевой длины — обход работает всё время."
+                    stringResource(R.string.auto_schedule_empty)
                 } else if (settings.scheduleFrom < settings.scheduleTo) {
-                    "Обход работает с ${Schedule.format(settings.scheduleFrom)} до ${Schedule.format(settings.scheduleTo)}."
+                    stringResource(
+                        R.string.auto_schedule_window,
+                        Schedule.format(settings.scheduleFrom),
+                        Schedule.format(settings.scheduleTo),
+                    )
                 } else {
-                    "Окно через полночь: с ${Schedule.format(settings.scheduleFrom)} до ${Schedule.format(settings.scheduleTo)}."
+                    stringResource(
+                        R.string.auto_schedule_overnight,
+                        Schedule.format(settings.scheduleFrom),
+                        Schedule.format(settings.scheduleTo),
+                    )
                 },
                 fontSize = 11.sp,
                 color = ZmColors.textSecondary,

@@ -31,18 +31,20 @@ import io.github.robin19666.zapretmanager.ui.ZmCard
 import io.github.robin19666.zapretmanager.ui.ZmViewModel
 import io.github.robin19666.zapretmanager.ui.screens.accentPalette
 import io.github.robin19666.zapretmanager.ui.theme.ZmColors
+import androidx.compose.ui.res.stringResource
+import io.github.robin19666.zapretmanager.R
 
 /** Раздел «Оформление»: тема, цвет акцента, фон и AMOLED. */
 @Composable
 internal fun AppearanceCard(settings: AppSettings, vm: ZmViewModel) {
     ZmCard {
-        SectionTitle("Оформление")
-        Text("Тема интерфейса", fontSize = 13.sp)
+        SectionTitle(stringResource(R.string.app_appearance))
+        Text(stringResource(R.string.app_theme), fontSize = 13.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(
-                "system" to "Как в системе",
-                "light" to "Светлая",
-                "dark" to "Тёмная",
+                "system" to stringResource(R.string.app_theme_system),
+                "light" to stringResource(R.string.app_theme_light),
+                "dark" to stringResource(R.string.app_theme_dark),
             ).forEach { (mode, label) ->
                 FilterChip(
                     selected = settings.themeMode == mode,
@@ -55,7 +57,7 @@ internal fun AppearanceCard(settings: AppSettings, vm: ZmViewModel) {
                 )
             }
         }
-        Text("Цвет акцента", fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
+        Text(stringResource(R.string.app_accent), fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -74,7 +76,7 @@ internal fun AppearanceCard(settings: AppSettings, vm: ZmViewModel) {
             }
         }
 
-        Text("Фон", fontSize = 13.sp, modifier = Modifier.padding(top = 2.dp))
+        Text(stringResource(R.string.app_background), fontSize = 13.sp, modifier = Modifier.padding(top = 2.dp))
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -108,7 +110,7 @@ internal fun AppearanceCard(settings: AppSettings, vm: ZmViewModel) {
                         .clickable { vm.updateSettings { it.copy(backgroundTint = 0L) } },
                 )
                 Text(
-                    "Авто",
+                    stringResource(R.string.app_auto),
                     fontSize = 8.sp,
                     color = if (auto) ZmColors.accent else ZmColors.textSecondary,
                     modifier = Modifier.padding(top = 2.dp),
@@ -125,14 +127,14 @@ internal fun AppearanceCard(settings: AppSettings, vm: ZmViewModel) {
             }
         }
         Text(
-            "«Авто» — фон подкрашивается цветом кнопок; можно выбрать отдельный цвет фона.",
+            stringResource(R.string.app_background_hint),
             fontSize = 10.sp,
             color = ZmColors.textSecondary,
         )
 
         SwitchRow(
-            title = "AMOLED-чёрный фон",
-            subtitle = "Чистый чёрный только для тёмной темы",
+            title = stringResource(R.string.app_amoled),
+            subtitle = stringResource(R.string.app_amoled_sub),
             checked = settings.amoled,
             onCheckedChange = { value -> vm.updateSettings { it.copy(amoled = value) } },
         )
