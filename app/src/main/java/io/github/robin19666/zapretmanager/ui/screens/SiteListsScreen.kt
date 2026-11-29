@@ -43,6 +43,8 @@ import io.github.robin19666.zapretmanager.ui.toast
 import io.github.robin19666.zapretmanager.ui.theme.ZmColors
 import io.github.robin19666.zapretmanager.ui.LocalNavBarInset
 import io.github.robin19666.zapretmanager.ui.LocalTopBarInset
+import androidx.compose.ui.res.stringResource
+import io.github.robin19666.zapretmanager.R
 
 @Composable
 fun SiteListsScreen(onBack: () -> Unit) {
@@ -71,12 +73,12 @@ fun SiteListsScreen(onBack: () -> Unit) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Назад", tint = ZmColors.textSecondary)
+                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.set_back), tint = ZmColors.textSecondary)
                 }
                 Column(Modifier.weight(1f)) {
-                    Text("Списки сайтов", style = MaterialTheme.typography.headlineSmall)
+                    Text(stringResource(R.string.sl_title), style = MaterialTheme.typography.headlineSmall)
                     Text(
-                        "Домены для проверки сайтов и теста стратегий. Правки сохраняются локально.",
+                        stringResource(R.string.sl_sub),
                         fontSize = 12.sp,
                         color = ZmColors.textSecondary,
                     )
@@ -88,15 +90,14 @@ fun SiteListsScreen(onBack: () -> Unit) {
             item {
                 ZmCard {
                     Text(
-                        "Списки приходят из ByeByeDPI. Изменённые вручную файлы помечаются, " +
-                            "их можно откатить к исходной версии.",
+                        stringResource(R.string.sl_note),
                         fontSize = 11.sp,
                         color = ZmColors.textSecondary,
                     )
                     Spacer(Modifier.height(8.dp))
-                    PrimaryButton("Обновить списки из репозитория", modifier = Modifier.fillMaxWidth()) {
+                    PrimaryButton(stringResource(R.string.sl_update), modifier = Modifier.fillMaxWidth()) {
                         UpdateManager.updateComponent(context, "sites")
-                        context.toast("Обновление запущено — списки появятся в журнале")
+                        context.toast(context.getString(R.string.sl_update_started))
                     }
                 }
             }
@@ -111,7 +112,7 @@ fun SiteListsScreen(onBack: () -> Unit) {
                             lists.firstOrNull { it.id == selected }?.title ?: selected,
                             modifier = Modifier.weight(1f),
                         )
-                        GhostButton("К списку", modifier = Modifier.width(120.dp)) {
+                        GhostButton(stringResource(R.string.sl_back_to_list), modifier = Modifier.width(120.dp)) {
                             selectedId = null
                             refresh()
                         }
@@ -133,34 +134,37 @@ fun SiteListsScreen(onBack: () -> Unit) {
                         Text(report, fontSize = 11.sp, color = ZmColors.accent, modifier = Modifier.padding(top = 6.dp))
                     }
                     Spacer(Modifier.height(8.dp))
-                    PrimaryButton("Сохранить", modifier = Modifier.fillMaxWidth()) {
+                    PrimaryButton(stringResource(R.string.sl_save), modifier = Modifier.fillMaxWidth()) {
                         val result = runCatching { SiteLists.save(context, selected, text) }
                             .onSuccess { saved ->
-                                report = "Сохранено: ${saved.summary}"
+                                report = context.getString(R.string.sl_saved, saved.summary)
                                 text = SiteLists.load(context, selected).joinToString("\n")
                                 refresh()
                             }
-                            .onFailure { context.toast(it.message ?: "Не удалось сохранить") }
+                            .onFailure { context.toast(it.message ?: context.getString(R.string.sl_save_failed)) }
                         result.getOrNull()
                     }
                     Spacer(Modifier.height(6.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        GhostButton("Сброс к upstream", modifier = Modifier.weight(1f)) {
+                        GhostButton(stringResource(R.string.sl_reset), modifier = Modifier.weight(1f)) {
                             val ok = SiteLists.reset(context, selected)
                             text = SiteLists.load(context, selected).joinToString("\n")
-                            report = if (ok) "Возвращена исходная версия" else "Исходной копии нет — список очищен"
+                            report = if (ok) {
+                                context.getString(R.string.sl_reset_done)
+                            } else {
+                                context.getString(R.string.sl_reset_missing)
+                            }
                             refresh()
                         }
-                        GhostButton("Очистить", modifier = Modifier.weight(1f)) {
+                        GhostButton(stringResource(R.string.sl_clear), modifier = Modifier.weight(1f)) {
                             SiteLists.clear(context, selected)
                             text = ""
-                            report = "Список очищен"
+                            report = context.getString(R.string.sl_cleared)
                             refresh()
                         }
                     }
                     Text(
-                        "Дубликаты, пустые строки и мусор отбрасываются при сохранении; " +
-                            "строки с # считаются комментариями.",
+                        stringResource(R.string.sl_hint),
                         fontSize = 10.sp,
                         color = ZmColors.textSecondary,
                         modifier = Modifier.padding(top = 6.dp),
@@ -178,12 +182,13 @@ private fun ListRow(info: SiteListInfo, onOpen: () -> Unit) {
             Column(Modifier.weight(1f)) {
                 Text(info.title, fontSize = 14.sp)
                 Text(
-                    "${info.count} доменов" + if (info.modified) " · изменён вручную" else "",
+                    stringResource(R.string.sl_count, info.count) +
+                        if (info.modified) stringResource(R.string.sl_modified) else "",
                     fontSize = 11.sp,
                     color = if (info.modified) ZmColors.warn else ZmColors.textSecondary,
                 )
             }
-            Text("изменить", fontSize = 12.sp, color = ZmColors.accent)
+            Text(stringResource(R.string.sl_edit), fontSize = 12.sp, color = ZmColors.accent)
         }
     }
 }

@@ -41,6 +41,8 @@ import io.github.robin19666.zapretmanager.ui.toast
 import io.github.robin19666.zapretmanager.ui.theme.ZmColors
 import io.github.robin19666.zapretmanager.ui.LocalNavBarInset
 import io.github.robin19666.zapretmanager.ui.LocalTopBarInset
+import androidx.compose.ui.res.stringResource
+import io.github.robin19666.zapretmanager.R
 
 /**
  * Глубокий автоподбор: перебор параметров byedpi на живом туннеле.
@@ -56,14 +58,14 @@ fun AutotuneScreen(vm: ZmViewModel, onBack: () -> Unit) {
         if (state.running) {
             Autotuner.cancel()
         } else if (tuningActive) {
-            context.toast("Сначала завершите тест стратегий")
+            context.toast(context.getString(R.string.at_busy))
         } else {
             val consent = VpnService.prepare(context)
             if (consent != null) {
                 runCatching {
                     context.startActivity(consent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 }
-                context.toast("Разрешите VPN и повторите автоподбор")
+                context.toast(context.getString(R.string.at_vpn))
             } else {
                 Autotuner.start(context)
             }
@@ -77,12 +79,12 @@ fun AutotuneScreen(vm: ZmViewModel, onBack: () -> Unit) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Назад", tint = ZmColors.textSecondary)
+                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.set_back), tint = ZmColors.textSecondary)
                 }
                 Column(Modifier.weight(1f)) {
-                    Text("Глубокий автоподбор", style = MaterialTheme.typography.headlineSmall)
+                    Text(stringResource(R.string.at_title), style = MaterialTheme.typography.headlineSmall)
                     Text(
-                        "Перебор параметров byedpi, а не готовых стратегий",
+                        stringResource(R.string.at_sub),
                         fontSize = 12.sp,
                         color = ZmColors.textSecondary,
                     )
@@ -93,23 +95,12 @@ fun AutotuneScreen(vm: ZmViewModel, onBack: () -> Unit) {
         item {
             ZmCard {
                 Text(
-                    "Что перебирается",
+                    stringResource(R.string.at_scope_title),
                     style = MaterialTheme.typography.titleMedium,
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "1. Готовые пресеты byedpi и ByeByeDPI — часто работают лучше самодельных\n" +
-                        "   комбинаций, поэтому участвуют в отборе наравне с ними.\n" +
-                        "2. Базовые техники: split, disorder, OOB, disoob, fake TLS, TLS record,\n" +
-                        "   mod-http с разными позициями (22 варианта).\n" +
-                        "3. Комбинации лучшей базы со второй техникой.\n" +
-                        "4. Модификаторы: TTL, md5sig, auto=torst, дополнительное разбиение.\n" +
-                        "5. Финальная проверка тройки лидеров длинными пробами — чтобы победитель\n" +
-                        "   не оказался случайным.\n\n" +
-                        "Каждый вариант проверяется на YouTube, Discord и Cloudflare через SOCKS-порт " +
-                        "byedpi. Полный проход занимает 8–12 минут, экран можно свернуть — прогресс идёт " +
-                        "в фоне. Результат запоминается для текущей сети, чтобы не теряться при " +
-                        "переключении Wi-Fi ↔ мобильная сеть.",
+                    stringResource(R.string.at_scope_full),
                     fontSize = 12.sp,
                     color = ZmColors.textSecondary,
                 )
@@ -120,11 +111,11 @@ fun AutotuneScreen(vm: ZmViewModel, onBack: () -> Unit) {
             ZmCard {
                 if (state.running) {
                     Text(
-                        state.stage.ifBlank { "Подготовка" },
+                        state.stage.ifBlank { stringResource(R.string.at_preparing) },
                         style = MaterialTheme.typography.titleMedium,
                     )
                     Text(
-                        "${state.index} из ${state.total}",
+                        stringResource(R.string.at_progress, state.index, state.total),
                         fontSize = 11.sp,
                         color = ZmColors.textSecondary,
                     )
@@ -145,7 +136,7 @@ fun AutotuneScreen(vm: ZmViewModel, onBack: () -> Unit) {
                     }
                 } else {
                     Text(
-                        state.message.ifBlank { "Готов к запуску" },
+                        state.message.ifBlank { stringResource(R.string.at_ready) },
                         fontSize = 12.sp,
                         color = ZmColors.textSecondary,
                     )
@@ -153,12 +144,12 @@ fun AutotuneScreen(vm: ZmViewModel, onBack: () -> Unit) {
                 Spacer(Modifier.height(10.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     PrimaryButton(
-                        text = if (state.running) "Остановить" else "Запустить автоподбор",
+                        text = if (state.running) stringResource(R.string.at_stop) else stringResource(R.string.at_start),
                         modifier = Modifier.weight(1f),
                         enabled = state.running || !tuningActive,
                     ) { startOrCancel() }
                     GhostButton(
-                        text = "Применить лучшую",
+                        text = stringResource(R.string.at_apply_best),
                         modifier = Modifier.width(160.dp),
                         enabled = !state.running && !tuningActive && state.best != null,
                     ) {
@@ -168,9 +159,9 @@ fun AutotuneScreen(vm: ZmViewModel, onBack: () -> Unit) {
                             vm.refreshStrategies()
                             context.toast(
                                 if (profile != null) {
-                                    "Применено и запомнено для «$profile»"
+                                    context.getString(R.string.at_applied_profile, profile)
                                 } else {
-                                    "Применено: ${best.summary}"
+                                    context.getString(R.string.at_applied, best.summary)
                                 },
                             )
                         }
@@ -183,7 +174,7 @@ fun AutotuneScreen(vm: ZmViewModel, onBack: () -> Unit) {
         if (best != null) {
             item {
                 ZmCard {
-                    SectionTitle("Лучший результат")
+                    SectionTitle(stringResource(R.string.at_best))
                     Text(
                         best.candidate.args,
                         fontFamily = FontFamily.Monospace,
@@ -193,12 +184,12 @@ fun AutotuneScreen(vm: ZmViewModel, onBack: () -> Unit) {
                     Text(best.summary, fontSize = 11.sp, color = ZmColors.textSecondary)
                     Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        GhostButton("Копировать", modifier = Modifier.weight(1f)) {
-                            context.copyToClipboard("byedpi args", best.candidate.args)
+                        GhostButton(stringResource(R.string.at_copy), modifier = Modifier.weight(1f)) {
+                            context.copyToClipboard(context.getString(R.string.at_clip), best.candidate.args)
                         }
-                        GhostButton("Сохранить в файл", modifier = Modifier.weight(1f)) {
+                        GhostButton(stringResource(R.string.at_save_file), modifier = Modifier.weight(1f)) {
                             Autotuner.saveBest(context, best)
-                            context.toast("Сохранено в files/autotune-best.txt")
+                            context.toast(context.getString(R.string.at_saved_file))
                         }
                     }
                 }
@@ -206,7 +197,7 @@ fun AutotuneScreen(vm: ZmViewModel, onBack: () -> Unit) {
         }
 
         if (state.results.isNotEmpty()) {
-            item { SectionTitle("Результаты (${state.results.size})") }
+            item { SectionTitle(stringResource(R.string.at_results, state.results.size)) }
             items(state.results.size) { index ->
                 val result = state.results
                     .sortedWith(
