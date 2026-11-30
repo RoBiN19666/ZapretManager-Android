@@ -5,6 +5,7 @@ import android.content.Context
 import android.os.Build
 import android.os.Process
 import io.github.robin19666.zapretmanager.byedpi.DpiEngine
+import io.github.robin19666.zapretmanager.byedpi.RunResultsSync
 import io.github.robin19666.zapretmanager.core.Cleanup
 import io.github.robin19666.zapretmanager.core.CrashLog
 import io.github.robin19666.zapretmanager.core.LogBus
@@ -43,6 +44,10 @@ class App : Application() {
             // Если прошлый прогон теста/автоподбора был прерван, настройки
             // могли остаться на последнем проверенном кандидате.
             TuningJournal.restoreIfNeeded(this)
+            // Результаты последних прогонов лежат на диске отдельно для каждой
+            // сети; наблюдатель поднимает срез текущей сети и обновляет его при
+            // переключении Wi-Fi ↔ мобильная.
+            RunResultsSync.start(this)
             DpiEngine.init(this)
             TgProxyController.init(this)
             if (Settings.current().watchdogEnabled) {

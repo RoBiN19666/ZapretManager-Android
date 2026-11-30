@@ -4,7 +4,9 @@ import android.content.Context
 import io.github.robin19666.zapretmanager.core.EnginePhase
 import io.github.robin19666.zapretmanager.core.LogBus
 import io.github.robin19666.zapretmanager.core.NetCheck
+import io.github.robin19666.zapretmanager.core.NetworkInfo
 import io.github.robin19666.zapretmanager.core.NetworkProfiles
+import io.github.robin19666.zapretmanager.core.NetworkSnapshot
 import io.github.robin19666.zapretmanager.core.Settings
 import io.github.robin19666.zapretmanager.core.TuningGuard
 import io.github.robin19666.zapretmanager.core.TuningJournal
@@ -35,7 +37,7 @@ data class AutoResult(
  * Порядок выбора победителя: больше пройденных сервисов, затем меньше задержка,
  * затем более короткая команда (при равном результате проще конфигурация).
  */
-private val AUTO_RESULT_ORDER: Comparator<AutoResult> =
+internal val AUTO_RESULT_ORDER: Comparator<AutoResult> =
     compareByDescending<AutoResult> { it.passed }
         .thenBy { if (it.averageMs <= 0) Long.MAX_VALUE else it.averageMs }
         .thenBy { it.candidate.args.length }
@@ -49,6 +51,14 @@ data class AutoState(
     val results: List<AutoResult> = emptyList(),
     val message: String = "",
     val finished: Boolean = false,
+    /** Время сохранения результатов; 0 — результатов нет. */
+    val savedAt: Long = 0L,
+    /** Сеть, к которой относятся результаты, — тот же ключ, что у профилей сети. */
+    val networkKey: String = "",
+    /** Подпись сети для экрана. */
+    val networkLabel: String = "",
+    /** Результаты подняты с диска после прерванного прогона. */
+    val interrupted: Boolean = false,
 ) {
     val progress: Float get() = if (total == 0) 0f else index.toFloat() / total
     val best: AutoResult? get() = results
@@ -84,6 +94,40 @@ object Autotuner {
     private val cancelled = AtomicBoolean(false)
     private var originalArgs: String = ""
     private var originalStrategyId: String = "general"
+    private var runSnapshot: NetworkSnapshot = NetworkSnapshot.NONE
+
+    /**
+     * Поднимает результаты последнего автоподбора для текущей сети, чтобы после
+     * перезапуска приложения оставались и список результатов, и «лучший» вариант.
+     */
+    fun restore(context: Context) {
+        if (_state.value.running) return
+        loadNetwork(context, NetworkInfo.current(context).matchKey)
+    }
+
+    /** Переключает экран на результаты автоподбора текущей сети. */
+    fun syncNetwork(context: Context) {
+        if (_state.value.running) return
+        val key = NetworkInfo.current(context).matchKey
+        if (key == _state.value.networkKey) return
+        loadNetwork(context, key)
+    }
+
+    private fun loadNetwork(context: Context, matchKey: String) {
+        val run = RunHistory.autoRun(context, matchKey)
+        _state.value = if (run == null) {
+            AutoState(networkKey = matchKey)
+        } else {
+            AutoState(
+                results = run.results,
+                finished = true,
+                savedAt = run.savedAt,
+                networkKey = run.matchKey,
+                networkLabel = run.label,
+                interrupted = !run.complete,
+            )
+        }
+    }
 
     fun start(context: Context) {
         if (_state.value.running) return
@@ -94,11 +138,30 @@ object Autotuner {
         val current = Settings.current()
         originalArgs = current.customArgs
         originalStrategyId = current.strategyId
+        runSnapshot = NetworkInfo.current(context)
         // Как и в тесте стратегий: если процесс убьют, настройки вернёт журнал.
         TuningJournal.save(context, originalStrategyId, originalArgs)
+        // Новый прогон заменяет прошлые результаты только этой сети.
+        RunHistory.clearAuto(context, runSnapshot.matchKey)
         cancelled.set(false)
-        _state.value = AutoState(running = true, message = "Подготовка")
+        _state.value = AutoState(
+            running = true,
+            message = "Подготовка",
+            networkKey = runSnapshot.matchKey,
+            networkLabel = runSnapshot.label,
+        )
         job = ZmScope.scope.launch { run(context) }
+    }
+
+    /**
+     * Убирает сохранённые результаты автоподбора текущей сети: и из памяти, и с диска.
+     */
+    fun clear(context: Context) {
+        if (_state.value.running) return
+        val key = _state.value.networkKey.ifBlank { NetworkInfo.current(context).matchKey }
+        RunHistory.clearAuto(context, key)
+        _state.value = AutoState(networkKey = key)
+        LogBus.i("Автоподбор", "Результаты автоподбора очищены для этой сети")
     }
 
     fun cancel() {
@@ -115,10 +178,12 @@ object Autotuner {
     /**
      * Применяет результат и запоминает его для текущей сети: при переключении
      * Wi-Fi ↔ мобильная сеть параметры подхватит профиль сети, а не потеряются.
+     * Работающий туннель перезапускается с новыми аргументами.
      * Возвращает название профиля, если запомнить удалось.
      */
     fun apply(context: Context, best: AutoResult): String? {
         Settings.update { it.copy(customArgs = best.candidate.args) }
+        if (DpiEngine.state.value.running || DpiEngine.state.value.busy) DpiEngine.restart()
         LogBus.i("Автоподбор", "Применена команда: ${best.candidate.args} (${best.summary})")
         return NetworkProfiles.rememberTuning(
             context = context,
@@ -150,12 +215,13 @@ object Autotuner {
 
     private suspend fun run(context: Context) {
         val results = ArrayList<AutoResult>()
+
         try {
             DpiEngine.stop()
             awaitPhase(12_000) { it == EnginePhase.STOPPED || it == EnginePhase.ERROR }
 
-            scoreStage("Готовые пресеты", presetCandidates(), results)
-            scoreStage("Базовые техники", baseCandidates(), results)
+            scoreStage(context, "Готовые пресеты", presetCandidates(), results)
+            scoreStage(context, "Базовые техники", baseCandidates(), results)
 
             val bestBase = _state.value.best ?: run {
                 _state.value = _state.value.copy(
@@ -163,11 +229,11 @@ object Autotuner {
                 )
                 return
             }
-            scoreStage("Комбинации", combos(bestBase), results)
+            scoreStage(context, "Комбинации", combos(bestBase), results)
             val bestCombo = _state.value.best ?: bestBase
-            scoreStage("Модификаторы", modifiers(bestCombo), results)
+            scoreStage(context, "Модификаторы", modifiers(bestCombo), results)
 
-            validateFinalists(results)
+            validateFinalists(context, results)
 
             val best = _state.value.best
             _state.value = _state.value.copy(
@@ -185,16 +251,55 @@ object Autotuner {
             restoreOriginal()
             TuningJournal.clear(context)
             TuningGuard.release()
+            val finishedAt = System.currentTimeMillis()
+            if (results.isNotEmpty()) {
+                RunHistory.saveAuto(
+                    context = context,
+                    snapshot = runSnapshot,
+                    results = results.toList(),
+                    complete = true,
+                    savedAt = finishedAt,
+                )
+            }
             _state.value = _state.value.copy(
                 running = false,
                 finished = true,
                 current = null,
                 stage = "",
+                savedAt = if (results.isEmpty()) _state.value.savedAt else finishedAt,
             )
         }
     }
 
-    private suspend fun scoreStage(stage: String, candidates: List<AutoCandidate>, results: MutableList<AutoResult>) {
+    /**
+     * Публикует результаты в UI и сразу пишет их на диск. Сохранение после
+     * каждого кандидата — страховка от kill процесса: теряется максимум текущая
+     * проверка, а не весь многоминутный перебор.
+     */
+    private fun publish(context: Context, results: List<AutoResult>) {
+        val snapshot = results.toList()
+        val at = System.currentTimeMillis()
+        _state.value = _state.value.copy(
+            results = snapshot,
+            savedAt = at,
+            networkKey = runSnapshot.matchKey,
+            networkLabel = runSnapshot.label,
+        )
+        RunHistory.saveAuto(
+            context = context,
+            snapshot = runSnapshot,
+            results = snapshot,
+            complete = false,
+            savedAt = at,
+        )
+    }
+
+    private suspend fun scoreStage(
+        context: Context,
+        stage: String,
+        candidates: List<AutoCandidate>,
+        results: MutableList<AutoResult>,
+    ) {
         if (cancelled.get()) return
         // Одинаковые аргументы не проверяем дважды: пресеты и базы пересекаются.
         val seen = results.mapTo(HashSet()) { it.candidate.args.trim() }
@@ -213,7 +318,7 @@ object Autotuner {
             )
             val result = test(candidate)
             results += result
-            _state.value = _state.value.copy(results = results.toList())
+            publish(context, results)
             LogBus.i(
                 "Автоподбор",
                 "${candidate.label}: ${result.summary}${if (result.note.isBlank()) "" else " · ${result.note}"}",
@@ -225,7 +330,7 @@ object Autotuner {
      * Перепроверяет тройку лидеров длинными пробами (все 4 сервиса, 6 секунд):
      * на коротких пробах разница между кандидатами часто в пределах шума.
      */
-    private suspend fun validateFinalists(results: MutableList<AutoResult>) {
+    private suspend fun validateFinalists(context: Context, results: MutableList<AutoResult>) {
         if (cancelled.get()) return
         val finals = results
             .filter { it.passed > 0 }
@@ -248,7 +353,7 @@ object Autotuner {
             val verified = test(leader.candidate, timeoutMs = FINAL_TIMEOUT_MS, quick = false)
             val index = results.indexOfFirst { it.candidate.args.trim() == verified.candidate.args.trim() }
             if (index >= 0) results[index] = verified else results += verified
-            _state.value = _state.value.copy(results = results.toList())
+            publish(context, results)
             LogBus.i("Автоподбор", "Финалист «${verified.candidate.label}»: ${verified.summary}")
         }
     }

@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -47,16 +48,22 @@ import io.github.robin19666.zapretmanager.byedpi.CustomPreset
 import io.github.robin19666.zapretmanager.byedpi.CustomPresets
 import io.github.robin19666.zapretmanager.byedpi.Strategies
 import io.github.robin19666.zapretmanager.byedpi.Strategy
+import io.github.robin19666.zapretmanager.byedpi.StrategyApply
 import io.github.robin19666.zapretmanager.byedpi.StrategyTester
+import io.github.robin19666.zapretmanager.byedpi.TEST_RESULT_ORDER
 import io.github.robin19666.zapretmanager.core.AppSettings
+import io.github.robin19666.zapretmanager.core.NetworkInfo
 import io.github.robin19666.zapretmanager.core.NetworkProfiles
+import io.github.robin19666.zapretmanager.core.NetworkSnapshot
 import io.github.robin19666.zapretmanager.core.TuningGuard
 import io.github.robin19666.zapretmanager.ui.GhostButton
 import io.github.robin19666.zapretmanager.ui.PrimaryButton
+import io.github.robin19666.zapretmanager.ui.RunResultRow
 import io.github.robin19666.zapretmanager.ui.SectionTitle
 import io.github.robin19666.zapretmanager.ui.ZmCard
 import io.github.robin19666.zapretmanager.ui.ZmProgressBar
 import io.github.robin19666.zapretmanager.ui.ZmViewModel
+import io.github.robin19666.zapretmanager.ui.savedAtText
 import io.github.robin19666.zapretmanager.ui.toast
 import io.github.robin19666.zapretmanager.ui.theme.ZmColors
 import io.github.robin19666.zapretmanager.ui.LocalNavBarInset
@@ -77,6 +84,18 @@ fun StrategiesScreen(
     val testState by StrategyTester.state.collectAsState()
     val tuningActive by TuningGuard.active.collectAsState()
 
+    // Р РµР·СѓР»СЊС‚Р°С‚С‹ СЃРѕСЂС‚РёСЂСѓСЋС‚СЃСЏ С‚Р°Рє Р¶Рµ, РєР°Рє РІС‹Р±РёСЂР°РµС‚СЃСЏ В«Р»СѓС‡С€Р°СЏВ»: Р±РѕР»СЊС€Рµ СЃРµСЂРІРёСЃРѕРІ,
+    // Р·Р°С‚РµРј РјРµРЅСЊС€Рµ Р·Р°РґРµСЂР¶РєР°. Р­С‚Рѕ РїРѕСЂСЏРґРѕРє Рё РІ Р¶РёРІРѕРј РїСЂРѕРіРѕРЅРµ, Рё РїРѕСЃР»Рµ РїРµСЂРµР·Р°РїСѓСЃРєР°.
+    val orderedResults = remember(testState.results) {
+        testState.results.sortedWith(TEST_RESULT_ORDER)
+    }
+    val savedLabel = remember(testState.savedAt) { savedAtText(testState.savedAt) }
+    // Ключ сети меняется при переключении — пересчитываем подпись вместе с ним.
+    val currentNetwork = remember(testState.networkKey) {
+        val snapshot = NetworkInfo.current(context)
+        if (snapshot.kind == NetworkSnapshot.KIND_NONE) "" else snapshot.label
+    }
+
     val filtered = remember(strategies, query) {
         if (query.isBlank()) strategies else strategies.filter {
             it.title.contains(query, true) || it.args.contains(query, true) || it.id.contains(query, true)
@@ -91,7 +110,7 @@ fun StrategiesScreen(
     var showSavePreset by remember { mutableStateOf(false) }
     var presetName by remember { mutableStateOf("") }
 
-    // Свои конфигурации читаем при открытии и после каждого изменения.
+    // РЎРІРѕРё РєРѕРЅС„РёРіСѓСЂР°С†РёРё С‡РёС‚Р°РµРј РїСЂРё РѕС‚РєСЂС‹С‚РёРё Рё РїРѕСЃР»Рµ РєР°Р¶РґРѕРіРѕ РёР·РјРµРЅРµРЅРёСЏ.
     androidx.compose.runtime.LaunchedEffect(Unit) {
         presets = CustomPresets.all(context)
     }
@@ -136,6 +155,16 @@ fun StrategiesScreen(
                             stringResource(R.string.strat_test_hint),
                             fontSize = 11.sp,
                             color = ZmColors.textSecondary,
+                        )
+                        Text(
+                            if (currentNetwork.isBlank()) {
+                                stringResource(R.string.strat_no_network)
+                            } else {
+                                stringResource(R.string.strat_network_now, currentNetwork)
+                            },
+                            fontSize = 11.sp,
+                            color = ZmColors.textSecondary,
+                            modifier = Modifier.padding(top = 2.dp),
                         )
                     }
                 }
@@ -183,35 +212,97 @@ fun StrategiesScreen(
                     modifier = Modifier.fillMaxWidth(),
                     enabled = !testState.running && !tuningActive,
                 ) { onOpenAutotune() }
-                testState.results
-                    .sortedWith(
-                        compareByDescending<io.github.robin19666.zapretmanager.byedpi.StrategyTestResult> { it.score }
-                            .thenBy { if (it.averageMs <= 0) Long.MAX_VALUE else it.averageMs }
-                    )
-                    .take(12)
-                    .forEach { result ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                result.title,
-                                fontSize = 12.sp,
-                                modifier = Modifier.weight(1f),
-                                maxLines = 1,
-                            )
-                            Text(
-                                result.summary,
-                                fontSize = 12.sp,
-                                color = if (result.passed > 0) ZmColors.accent else ZmColors.textSecondary,
-                            )
-                        }
-                    }
                 if (testState.message.isNotBlank() && !testState.running) {
                     Text(testState.message, fontSize = 11.sp, color = ZmColors.textSecondary)
                 }
+            }
+        }
+
+        if (orderedResults.isNotEmpty()) {
+            item {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    SectionTitle(
+                        stringResource(R.string.strat_results, orderedResults.size),
+                        Modifier.weight(1f),
+                    )
+                    IconButton(
+                        onClick = {
+                            StrategyTester.clear(context)
+                            context.toast(context.getString(R.string.strat_results_cleared))
+                        },
+                        enabled = !testState.running,
+                    ) {
+                        Icon(
+                            Icons.Rounded.DeleteOutline,
+                            contentDescription = stringResource(R.string.run_clear),
+                            tint = ZmColors.textSecondary,
+                        )
+                    }
+                }
+            }
+            item {
+                Column {
+                    if (savedLabel.isNotBlank()) {
+                        Text(
+                            if (testState.networkLabel.isBlank()) {
+                                stringResource(R.string.run_saved_at, savedLabel)
+                            } else {
+                                stringResource(
+                                    R.string.run_saved_at_network,
+                                    savedLabel,
+                                    testState.networkLabel,
+                                )
+                            },
+                            fontSize = 11.sp,
+                            color = ZmColors.textSecondary,
+                        )
+                    }
+                    if (testState.interrupted) {
+                        Text(
+                            stringResource(R.string.strat_results_interrupted),
+                            fontSize = 11.sp,
+                            color = ZmColors.warn,
+                        )
+                    }
+                    Text(
+                        stringResource(R.string.strat_results_hint),
+                        fontSize = 11.sp,
+                        color = ZmColors.textSecondary,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
+            }
+            itemsIndexed(
+                orderedResults,
+                key = { index, _ -> "test-result-$index" },
+            ) { _, result ->
+                val active = if (settings.customArgs.isBlank()) {
+                    result.strategyId == settings.strategyId
+                } else {
+                    result.args.isNotBlank() && result.args.trim() == settings.customArgs.trim()
+                }
+                RunResultRow(
+                    title = result.title,
+                    args = result.args,
+                    summary = result.summary,
+                    note = if (result.passed < result.total) result.note else "",
+                    active = active,
+                    summaryPassed = result.passed > 0,
+                    enabled = !testState.running && !tuningActive,
+                    onClick = {
+                        when (StrategyTester.applyResult(context, result)) {
+                            StrategyApply.STRATEGY -> context.toast(
+                                context.getString(R.string.run_applied, result.title),
+                            )
+                            StrategyApply.ARGS -> context.toast(
+                                context.getString(R.string.strat_result_args, result.title),
+                            )
+                            StrategyApply.MISSING -> context.toast(
+                                context.getString(R.string.strat_result_missing, result.title),
+                            )
+                        }
+                    },
+                )
             }
         }
 
@@ -220,7 +311,7 @@ fun StrategiesScreen(
                 SectionTitle(stringResource(R.string.strat_sources, strategies.size))
                 Text(
                     counts.entries.sortedByDescending { it.value }
-                        .joinToString("  ·  ") { "${it.key}: ${it.value}" },
+                        .joinToString("  В·  ") { "${it.key}: ${it.value}" },
                     fontSize = 12.sp,
                     color = ZmColors.textSecondary,
                 )
@@ -238,7 +329,7 @@ fun StrategiesScreen(
                     GhostButton(
                         stringResource(R.string.strat_clear_own),
                         modifier = Modifier.weight(1f),
-                        enabled = (counts["свои"] ?: 0) > 0,
+                        enabled = (counts["СЃРІРѕРё"] ?: 0) > 0,
                     ) {
                         Strategies.clearImported(context)
                         vm.refreshStrategies()

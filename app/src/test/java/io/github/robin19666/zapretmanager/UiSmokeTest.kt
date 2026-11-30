@@ -7,6 +7,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import io.github.robin19666.zapretmanager.ui.GhostButton
 import io.github.robin19666.zapretmanager.ui.PrimaryButton
+import io.github.robin19666.zapretmanager.ui.RunResultRow
 import io.github.robin19666.zapretmanager.ui.ZmCard
 import io.github.robin19666.zapretmanager.ui.ZmBottomBar
 import io.github.robin19666.zapretmanager.ui.ZmDestination
@@ -127,5 +128,47 @@ class UiSmokeTest {
         rule.onNodeWithText("Скачать и установить").performClick()
         rule.waitForIdle()
         assertEquals(1, clicks)
+    }
+
+    @Test
+    fun runResultRowEnablesStrategyOnTap() {
+        // Результат прогона — не просто текст: тап по строке включает стратегию.
+        var clicks = 0
+        rule.setContent {
+            ZapretManagerTheme(darkTheme = true, newYear = false) {
+                RunResultRow(
+                    title = "Базовая (OOB)",
+                    args = "-o1 -a1 -r-5+se",
+                    summary = "4/4 · 120 мс",
+                    note = "",
+                    active = false,
+                ) { clicks++ }
+            }
+        }
+        rule.onNodeWithText("Базовая (OOB)").assertIsDisplayed().performClick()
+        rule.waitForIdle()
+        assertEquals(1, clicks)
+    }
+
+    @Test
+    fun runResultRowIsNotClickableDuringRun() {
+        // Пока идёт прогон, применять результат нельзя: перезапуск движка
+        // испортил бы проверку текущей стратегии.
+        var clicks = 0
+        rule.setContent {
+            ZapretManagerTheme(darkTheme = true, newYear = false) {
+                RunResultRow(
+                    title = "Базовая (OOB)",
+                    args = "-o1 -a1 -r-5+se",
+                    summary = "4/4 · 120 мс",
+                    note = "",
+                    active = false,
+                    enabled = false,
+                ) { clicks++ }
+            }
+        }
+        rule.onNodeWithText("Базовая (OOB)").performClick()
+        rule.waitForIdle()
+        assertEquals(0, clicks)
     }
 }

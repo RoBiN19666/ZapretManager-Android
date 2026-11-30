@@ -117,6 +117,27 @@ class NetworkProfilesTest {
     }
 
     @Test
+    fun mobileIdentityUsesNameOrMccMnc() {
+        val info = io.github.robin19666.zapretmanager.core.NetworkInfo
+        assertEquals("mobile:МТС", info.mobileIdentity(" МТС ").first)
+        assertEquals("Мобильная сеть (МТС)", info.mobileIdentity(" МТС ").second)
+        // Имя оператора пустое — различаем по MCC/MNC, а не общим mobile:*.
+        assertEquals("mobile:25001", info.mobileIdentity("25001").first)
+        assertEquals("mobile:*", info.mobileIdentity("   ").first)
+        assertEquals("Мобильная сеть", info.mobileIdentity("   ").second)
+    }
+
+    @Test
+    fun legacyGenericMobileProfileMatchesAnyOperator() {
+        val match = io.github.robin19666.zapretmanager.core.NetworkProfiles
+        val legacy = listOf(profile("mobile:*", "mobile", "Мобильная"))
+        assertEquals("Мобильная", match.match(legacy, mobile("MTS"))?.label)
+        // Точный профиль оператора по-прежнему приоритетнее общего мобильного.
+        val both = legacy + profile("mobile:MTS", "mobile", "МТС")
+        assertEquals("МТС", match.match(both, mobile("MTS"))?.label)
+    }
+
+    @Test
     fun wifiLossIsDelayedWhileWifiEnabled() {
         val action = io.github.robin19666.zapretmanager.core.NetworkSwitchPolicy.decide(
             previousKey = "wifi:Home",
@@ -370,10 +391,18 @@ class StrategyTestStateTest {
     fun bestPrefersCoverageThenSpeed() {
         val state = io.github.robin19666.zapretmanager.byedpi.StrategyTestState(
             results = listOf(
-                io.github.robin19666.zapretmanager.byedpi.StrategyTestResult("a", "A", 3, 4, 900),
-                io.github.robin19666.zapretmanager.byedpi.StrategyTestResult("b", "B", 4, 4, 1500),
-                io.github.robin19666.zapretmanager.byedpi.StrategyTestResult("c", "C", 4, 4, 800),
-                io.github.robin19666.zapretmanager.byedpi.StrategyTestResult("d", "D", 0, 0, 0),
+                io.github.robin19666.zapretmanager.byedpi.StrategyTestResult(
+                    "a", "A", passed = 3, total = 4, averageMs = 900,
+                ),
+                io.github.robin19666.zapretmanager.byedpi.StrategyTestResult(
+                    "b", "B", passed = 4, total = 4, averageMs = 1500,
+                ),
+                io.github.robin19666.zapretmanager.byedpi.StrategyTestResult(
+                    "c", "C", passed = 4, total = 4, averageMs = 800,
+                ),
+                io.github.robin19666.zapretmanager.byedpi.StrategyTestResult(
+                    "d", "D", passed = 0, total = 0, averageMs = 0,
+                ),
             ),
         )
         assertEquals("c", state.best?.strategyId)
@@ -383,7 +412,9 @@ class StrategyTestStateTest {
     fun noBestWhenNothingPassed() {
         val state = io.github.robin19666.zapretmanager.byedpi.StrategyTestState(
             results = listOf(
-                io.github.robin19666.zapretmanager.byedpi.StrategyTestResult("x", "X", 0, 4, 0),
+                io.github.robin19666.zapretmanager.byedpi.StrategyTestResult(
+                    "x", "X", passed = 0, total = 4, averageMs = 0,
+                ),
             ),
         )
         assertEquals(null, state.best)

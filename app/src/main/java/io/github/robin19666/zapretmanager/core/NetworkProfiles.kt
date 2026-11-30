@@ -6,6 +6,7 @@ import android.net.NetworkCapabilities
 import android.net.wifi.WifiInfo
 import android.net.wifi.WifiManager
 import android.os.Build
+import android.telephony.SubscriptionManager
 import android.telephony.TelephonyManager
 import org.json.JSONArray
 import org.json.JSONObject
@@ -26,6 +27,9 @@ data class NetworkSnapshot(
         const val KIND_MOBILE = "mobile"
         const val KIND_NONE = "none"
         const val KIND_DEFAULT = "default"
+
+        /** Общий ключ мобильной сети, когда оператора определить не удалось. */
+        const val MOBILE_ANY_KEY = "mobile:*"
 
         val NONE = NetworkSnapshot(KIND_NONE, "none", "Нет сети")
     }
@@ -123,10 +127,16 @@ object NetworkProfiles {
         }
     }
 
-    /** Приоритет: точное совпадение сети → запасной профиль («*»). */
+    /** Приоритет: точное совпадение сети → запасной мобильный профиль → «*». */
     fun match(profiles: List<NetworkProfile>, snapshot: NetworkSnapshot): NetworkProfile? {
         if (snapshot.kind == NetworkSnapshot.KIND_NONE) return null
         profiles.firstOrNull { it.matchKey == snapshot.matchKey }?.let { return it }
+        // Профиль, сохранённый до определения оператора (mobile:*), остаётся
+        // запасным для любой мобильной сети: иначе после уточнения MCC/MNC он
+        // перестал бы применяться.
+        if (snapshot.isMobile) {
+            profiles.firstOrNull { it.matchKey == NetworkSnapshot.MOBILE_ANY_KEY }?.let { return it }
+        }
         return profiles.firstOrNull { it.matchKey == FALLBACK_KEY || it.kind == NetworkSnapshot.KIND_DEFAULT }
     }
 
@@ -235,15 +245,44 @@ object NetworkInfo {
         }
 
         if (caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)) {
-            val operator = runCatching {
-                context.getSystemService(TelephonyManager::class.java)?.networkOperatorName
-            }.getOrNull()?.trim().orEmpty()
-            val label = if (operator.isBlank()) "Мобильная сеть" else "Мобильная сеть ($operator)"
-            val key = if (operator.isBlank()) "mobile:*" else "mobile:$operator"
+            val (key, label) = mobileIdentity(cellularOperator(context))
             return NetworkSnapshot(NetworkSnapshot.KIND_MOBILE, key, label, wifiEnabled)
         }
 
         return NetworkSnapshot(NetworkSnapshot.KIND_NONE, "none", "Нет сети", wifiEnabled)
+    }
+
+    /**
+     * Оператор сети, через которую реально идёт трафик.
+     *
+     * На двухсимочном телефоне берём оператора именно SIM с передачей данных
+     * (`getDefaultDataSubscriptionId`), а не «телефонной» по умолчанию — иначе
+     * результаты прогона могли попасть не к тому оператору. Если имя пустое
+     * (нет регистрации, особенность прошивки), используем MCC/MNC: по нему
+     * операторы всё равно различаются.
+     */
+    private fun cellularOperator(context: Context): String {
+        val telephony = context.getSystemService(TelephonyManager::class.java)
+        val subscriptionId = runCatching { SubscriptionManager.getDefaultDataSubscriptionId() }.getOrNull()
+        if (subscriptionId != null && subscriptionId != SubscriptionManager.INVALID_SUBSCRIPTION_ID) {
+            val name = runCatching {
+                telephony?.createForSubscriptionId(subscriptionId)?.networkOperatorName
+            }.getOrNull()?.trim().orEmpty()
+            if (name.isNotEmpty()) return name
+        }
+        val name = runCatching { telephony?.networkOperatorName }.getOrNull()?.trim().orEmpty()
+        if (name.isNotEmpty()) return name
+        return runCatching { telephony?.networkOperator }.getOrNull()?.trim().orEmpty()
+    }
+
+    /** Ключ и подпись мобильной сети по идентификатору оператора — покрыто тестами. */
+    internal fun mobileIdentity(operator: String): Pair<String, String> {
+        val clean = operator.trim()
+        return if (clean.isEmpty()) {
+            NetworkSnapshot.MOBILE_ANY_KEY to "Мобильная сеть"
+        } else {
+            "mobile:$clean" to "Мобильная сеть ($clean)"
+        }
     }
 
     private fun wifiSsid(caps: NetworkCapabilities): String? {
