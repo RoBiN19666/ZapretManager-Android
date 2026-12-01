@@ -296,7 +296,6 @@
     <string name="auto_schedule_empty">Окно нулевой длины — обход работает всё время.</string>
     <string name="auto_schedule_window">Обход работает с %1$s до %2$s.</string>
     <string name="auto_schedule_overnight">Окно через полночь: с %1$s до %2$s.</string>
-    <string name="upd_title">Обновления</string>
     <string name="upd_app">Приложение</string>
     <string name="upd_checking_releases">Проверяю релизы…</string>
     <string name="upd_none">Обновлений нет</string>

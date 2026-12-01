@@ -59,7 +59,13 @@ fun UpdatesScreen(
     vm: ZmViewModel,
     state: UpdateUiState,
     modifier: Modifier = Modifier,
-    showHeader: Boolean = true,
+    /**
+     * Заголовок экрана. В «Ещё» это строка с кнопкой «назад», и она должна
+     * прокручиваться вместе со списком и получать тот же верхний отступ, что и
+     * заголовки остальных подразделов. Раньше заголовок стоял в отдельной
+     * Column до списка — без отступа под шторкой и с лишним отступом под ним.
+     */
+    header: (@Composable () -> Unit)? = null,
 ) {
     val context = LocalContext.current
     var permissionEpoch by remember { mutableIntStateOf(0) }
@@ -80,10 +86,8 @@ fun UpdatesScreen(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp + LocalTopBarInset.current, bottom = 16.dp + LocalNavBarInset.current),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        if (showHeader) {
-            item {
-                Text(stringResource(R.string.upd_title), style = MaterialTheme.typography.headlineSmall)
-            }
+        if (header != null) {
+            item { header() }
         }
 
         item {

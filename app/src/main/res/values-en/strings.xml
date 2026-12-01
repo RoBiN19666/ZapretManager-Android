@@ -296,7 +296,6 @@
     <string name="auto_schedule_empty">Zero-length window — the bypass runs all the time.</string>
     <string name="auto_schedule_window">The bypass runs from %1$s to %2$s.</string>
     <string name="auto_schedule_overnight">Window across midnight: from %1$s to %2$s.</string>
-    <string name="upd_title">Updates</string>
     <string name="upd_app">App</string>
     <string name="upd_checking_releases">Checking releases…</string>
     <string name="upd_none">No updates</string>

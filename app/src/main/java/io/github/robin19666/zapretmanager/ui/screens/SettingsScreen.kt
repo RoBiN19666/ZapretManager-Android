@@ -209,12 +209,14 @@ fun SettingsScreen(
     }
 
     // «Обновления» — это не две галочки, а целый экран: версия приложения,
-    // компоненты и кнопки проверки. Показываем его без вложенного заголовка.
+    // компоненты и кнопки проверки. Заголовок передаём внутрь списка, чтобы
+    // он получал тот же верхний отступ, что и заголовки остальных подразделов.
     if (section == SEC_UPDATES) {
-        Column(Modifier.fillMaxSize()) {
-            SettingsPageHeader(sectionTitle(SEC_UPDATES)) { onSectionChange(null) }
-            UpdatesScreen(vm = vm, state = updates, modifier = Modifier.weight(1f), showHeader = false)
-        }
+        UpdatesScreen(
+            vm = vm,
+            state = updates,
+            header = { SettingsPageHeader(sectionTitle(SEC_UPDATES)) { onSectionChange(null) } },
+        )
         return
     }
 
