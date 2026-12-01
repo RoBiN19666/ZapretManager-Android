@@ -24,12 +24,14 @@ typedef int (*tg_stop_fn)(void);
 typedef char *(*tg_status_fn)(void);
 typedef void (*tg_free_fn)(char *);
 typedef void (*tg_set_cf_fn)(const char *);
+typedef void (*tg_reset_cf_fn)(void);
 
 static tg_start_fn tg_start = NULL;
 static tg_stop_fn tg_stop = NULL;
 static tg_status_fn tg_status = NULL;
 static tg_free_fn tg_free = NULL;
 static tg_set_cf_fn tg_set_cf = NULL;
+static tg_reset_cf_fn tg_reset_cf = NULL;
 
 static int tg_ensure(void) {
     pthread_mutex_lock(&tg_lock);
@@ -53,6 +55,8 @@ static int tg_ensure(void) {
     tg_status = (tg_status_fn) dlsym(library, "GetMtProtoProxyStatus");
     tg_free = (tg_free_fn) dlsym(library, "FreeString");
     tg_set_cf = (tg_set_cf_fn) dlsym(library, "SetCachedCFDomains");
+    /* Необязательный символ: в старых сборках рантайма его может не быть. */
+    tg_reset_cf = (tg_reset_cf_fn) dlsym(library, "ResetCFDomainCooldowns");
 
     if (tg_start == NULL || tg_stop == NULL || tg_status == NULL || tg_free == NULL) {
         snprintf(tg_error, sizeof(tg_error), "dlsym: экспортируемые функции не найдены");
@@ -132,6 +136,17 @@ Java_io_github_robin19666_zapretmanager_tgproxy_TgNative_setCachedDomainsNative(
     if (c_domains == NULL) return;
     tg_set_cf(c_domains);
     (*env)->ReleaseStringUTFChars(env, domains, c_domains);
+}
+
+JNIEXPORT jboolean JNICALL
+Java_io_github_robin19666_zapretmanager_tgproxy_TgNative_resetCfCooldownsNative(
+        JNIEnv *env, jclass clazz) {
+    (void) env;
+    (void) clazz;
+    if (tg_ensure() != 0 || tg_reset_cf == NULL) return JNI_FALSE;
+    tg_reset_cf();
+    __android_log_print(ANDROID_LOG_INFO, TG_TAG, "ResetCFDomainCooldowns");
+    return JNI_TRUE;
 }
 
 JNIEXPORT jstring JNICALL

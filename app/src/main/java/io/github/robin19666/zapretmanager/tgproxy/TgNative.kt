@@ -77,6 +77,20 @@ object TgNative {
         }
     }
 
+    /**
+     * Сбрасывает накопленные паузы CF-пула.
+     *
+     * После смены сети DNS-запросы к CF-доменам на короткое время падают, и
+     * рантайм ставит каждому домену паузу до 6 часов (`retry_after_seconds`
+     * в статусе). Паузы живут в процессе `:tg` и переживают перезапуск
+     * listener'а, поэтому без сброса прокси «работает», но не пропускает
+     * трафик, пока пауза не истечёт. На новой сети домены обычно уже рабочие.
+     */
+    fun resetCfCooldowns(): Boolean {
+        if (!ensureLoaded()) return false
+        return runCatching { resetCfCooldownsNative() }.getOrDefault(false)
+    }
+
     private external fun nativeEnsure(): Int
     private external fun startProxyNative(
         host: String,
@@ -88,5 +102,6 @@ object TgNative {
     private external fun stopProxyNative(): Int
     private external fun statusNative(): String?
     private external fun setCachedDomainsNative(domains: String)
+    private external fun resetCfCooldownsNative(): Boolean
     private external fun lastErrorNative(): String
 }

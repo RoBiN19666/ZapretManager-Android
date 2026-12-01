@@ -6,6 +6,9 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ServiceInfo
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -118,6 +121,17 @@ class TgProxyService : Service() {
     private var screenReceiver: BroadcastReceiver? = null
     private val handler = Handler(Looper.getMainLooper())
 
+    /** Слушаем смену сети в процессе :tg: паузы CF-пула относятся к старой сети. */
+    private var networkCallback: ConnectivityManager.NetworkCallback? = null
+    @Volatile
+    private var lastCfResetAt = 0L
+    @Volatile
+    private var cfResetScheduled = false
+    private val cfResetRunnable = Runnable {
+        cfResetScheduled = false
+        if (running) resetCfCooldowns("смена сети")
+    }
+
     /**
      * Когда прокси падает с ошибкой (порт заняли, сеть моргнула, Go-рантайм не
      * поднялся), он раньше просто выключался и больше не поднимался: кнопка
@@ -172,6 +186,40 @@ class TgProxyService : Service() {
             )
         }
         screenReceiver = screen
+
+        // Смена сети: у Go-рантайма остаются DNS-паузы CF-доменов со старой
+        // сети (до 6 часов). Сбрасываем их, иначе прокси слушает локальный порт,
+        // но наружу не ходит, и «Стоп/Старт» не помогает.
+        val cm = getSystemService(ConnectivityManager::class.java)
+        val network = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) = scheduleCfCooldownReset()
+            override fun onLost(network: Network) = scheduleCfCooldownReset()
+            override fun onCapabilitiesChanged(
+                network: Network,
+                caps: NetworkCapabilities,
+            ) = scheduleCfCooldownReset()
+        }
+        runCatching { cm?.registerDefaultNetworkCallback(network) }
+            .onSuccess { networkCallback = network }
+            .onFailure { LogBus.w("Telegram", "Не удалось слушать смену сети: ${it.message}") }
+    }
+
+    /** Не дёргаем сброс на каждый колбэк: сеть присылает их пачкой. */
+    private fun scheduleCfCooldownReset() {
+        if (cfResetScheduled) return
+        cfResetScheduled = true
+        handler.postDelayed(cfResetRunnable, CfPoolRecovery.NETWORK_RESET_DELAY_MS)
+    }
+
+    private fun resetCfCooldowns(reason: String) {
+        lastCfResetAt = System.currentTimeMillis()
+        val ok = runCatching { TgNative.resetCfCooldowns() }.getOrDefault(false)
+        TgTrace.write(this, "cf cooldown reset ($reason): $ok")
+        if (ok) {
+            LogBus.i("Telegram", "Паузы CF-пула сброшены: $reason")
+        } else {
+            LogBus.w("Telegram", "Не удалось сбросить паузы CF-пула: $reason")
+        }
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -256,6 +304,9 @@ class TgProxyService : Service() {
                 return@Thread
             }
             TgTrace.write(this, "native: loaded")
+            // Свежий пул на каждый запуск: паузы CF-доменов, накопленные в
+            // прошлой сети, иначе блокируют маршрут на часы и «Старт» не помогает.
+            resetCfCooldowns("запуск прокси")
             if (!isPortFree(port)) {
                 TgTrace.write(this, "port: $port busy")
                 fail("Порт $port занят другим приложением — выберите другой в настройках")
@@ -543,6 +594,16 @@ class TgProxyService : Service() {
                         healSecretMismatch(port, runtimeFingerprint)
                         continue
                     }
+                    // Пул CF-доменов мог застрять в паузах (DNS-ошибки после
+                    // смены сети). Сброс не чаще раза в пару минут; сам по себе
+                    // он безопасен и просто даёт доменам шанс на новой сети.
+                    val runtimeError = parsed["last_error"].orEmpty()
+                    if (CfPoolRecovery.isPoolUnavailable(runtimeError) &&
+                        CfPoolRecovery.shouldReset(System.currentTimeMillis(), lastCfResetAt)
+                    ) {
+                        LogBus.w("Telegram", "CF-пул застрял ($runtimeError) — сбрасываю паузы доменов")
+                        resetCfCooldowns("пул недоступен")
+                    }
                     val outbound = parsed["outbound"].orEmpty()
                     val text = buildString {
                         append(parsed["status"].orEmpty().ifBlank { "неизвестно" })
@@ -653,6 +714,8 @@ class TgProxyService : Service() {
     private fun stopProxy() {
         if (stopping) return
         handler.removeCallbacks(retryRunnable)
+        handler.removeCallbacks(cfResetRunnable)
+        cfResetScheduled = false
         autoRetries = 0
         stopping = true
         intentionalStop = true
@@ -709,9 +772,17 @@ class TgProxyService : Service() {
 
     override fun onDestroy() {
         handler.removeCallbacks(retryRunnable)
+        handler.removeCallbacks(cfResetRunnable)
+        cfResetScheduled = false
         running = false
         stopping = true
         starting.set(false)
+        networkCallback?.let { callback ->
+            runCatching {
+                getSystemService(ConnectivityManager::class.java)?.unregisterNetworkCallback(callback)
+            }
+        }
+        networkCallback = null
         if (intentionalStop) {
             clearMarker()
             EngineMemory.setTgWanted(this, false)
