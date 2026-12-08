@@ -134,6 +134,9 @@ android {
     packaging {
         jniLibs {
             useLegacyPackaging = true
+            // libsingbox.so — это исполняемый бинарник, а не разделяемая библиотека;
+            // strip из AGP может его повредить.
+            keepDebugSymbols += "**/libsingbox.so"
         }
         resources {
             excludes += listOf("META-INF/AL2.0", "META-INF/LGPL2.1", "META-INF/*.kotlin_module")
@@ -165,6 +168,7 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.5")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
+    implementation("com.journeyapps:zxing-android-embedded:4.3.0")
 
     testImplementation("junit:junit:4.13.2")
     // Настоящий org.json для JVM-тестов: в android.jar это заглушки.

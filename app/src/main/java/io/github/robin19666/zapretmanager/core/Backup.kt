@@ -241,6 +241,14 @@ object Backup {
         put("perDomainConfigs", s.perDomainConfigs)
         put("perDomainExtraLists", s.perDomainExtraLists)
         put("autoRotateStrategies", s.autoRotateStrategies)
+        put("remoteVpnEnabled", s.remoteVpnEnabled)
+        put("remoteVpnProfiles", s.remoteVpnProfiles)
+        put("remoteVpnActiveId", s.remoteVpnActiveId)
+        put("remoteVpnBalance", s.remoteVpnBalance)
+        put("remoteVpnAllTraffic", s.remoteVpnAllTraffic)
+        put("remoteVpnServices", s.remoteVpnServices)
+        put("remoteVpnDomains", s.remoteVpnDomains)
+        put("remoteVpnAllowInsecure", s.remoteVpnAllowInsecure)
         put("autostartDpi", s.autostartDpi)
         put("autostartTg", s.autostartTg)
         put("autostartOnLaunch", s.autostartOnLaunch)
@@ -290,6 +298,14 @@ object Backup {
             perDomainConfigs = str("perDomainConfigs", fallback.perDomainConfigs),
             perDomainExtraLists = str("perDomainExtraLists", fallback.perDomainExtraLists),
             autoRotateStrategies = bool("autoRotateStrategies", fallback.autoRotateStrategies),
+            remoteVpnEnabled = bool("remoteVpnEnabled", fallback.remoteVpnEnabled),
+            remoteVpnProfiles = str("remoteVpnProfiles", fallback.remoteVpnProfiles),
+            remoteVpnActiveId = str("remoteVpnActiveId", fallback.remoteVpnActiveId),
+            remoteVpnBalance = bool("remoteVpnBalance", fallback.remoteVpnBalance),
+            remoteVpnAllTraffic = bool("remoteVpnAllTraffic", fallback.remoteVpnAllTraffic),
+            remoteVpnServices = str("remoteVpnServices", fallback.remoteVpnServices),
+            remoteVpnDomains = str("remoteVpnDomains", fallback.remoteVpnDomains),
+            remoteVpnAllowInsecure = bool("remoteVpnAllowInsecure", fallback.remoteVpnAllowInsecure),
             autostartDpi = bool("autostartDpi", fallback.autostartDpi),
             autostartTg = bool("autostartTg", fallback.autostartTg),
             vpnIpv6 = bool("vpnIpv6", fallback.vpnIpv6),

@@ -11,6 +11,8 @@ import io.github.robin19666.zapretmanager.byedpi.StrategyTester
 import io.github.robin19666.zapretmanager.core.EnginePhase
 import io.github.robin19666.zapretmanager.core.LogBus
 import io.github.robin19666.zapretmanager.core.NetworkInfo
+import io.github.robin19666.zapretmanager.remote.RemoteVpnProfile
+import io.github.robin19666.zapretmanager.remote.RemoteVpnStore
 import io.github.robin19666.zapretmanager.core.Settings
 import io.github.robin19666.zapretmanager.core.UpdateManager
 import io.github.robin19666.zapretmanager.tgproxy.TgProxyController
@@ -78,6 +80,83 @@ class ZmViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setAutoRotateStrategies(enabled: Boolean) {
         Settings.update { it.copy(autoRotateStrategies = enabled) }
+    }
+
+    fun addRemoteLink(link: String): RemoteVpnProfile? {
+        val current = Settings.current()
+        val (json, profile) = RemoteVpnStore.addLink(current.remoteVpnProfiles, link)
+        if (profile == null) return null
+        Settings.update {
+            it.copy(
+                remoteVpnProfiles = json,
+                remoteVpnActiveId = it.remoteVpnActiveId.ifBlank { profile.id },
+            )
+        }
+        if (Settings.current().remoteVpnEnabled) restartIfRunning()
+        return profile
+    }
+
+    fun addRemoteProfiles(profiles: List<RemoteVpnProfile>): Int {
+        val current = Settings.current()
+        val (json, added) = RemoteVpnStore.addAll(current.remoteVpnProfiles, profiles)
+        if (added == 0) return 0
+        val first = RemoteVpnStore.profiles(json).firstOrNull()
+        Settings.update {
+            it.copy(
+                remoteVpnProfiles = json,
+                remoteVpnActiveId = it.remoteVpnActiveId.ifBlank { first?.id.orEmpty() },
+            )
+        }
+        if (Settings.current().remoteVpnEnabled) restartIfRunning()
+        return added
+    }
+
+    fun removeRemoteProfile(id: String) {
+        val current = Settings.current()
+        val json = RemoteVpnStore.remove(current.remoteVpnProfiles, id)
+        val active = RemoteVpnStore.profiles(json).firstOrNull()?.id.orEmpty()
+        Settings.update {
+            it.copy(
+                remoteVpnProfiles = json,
+                remoteVpnActiveId = if (it.remoteVpnActiveId == id) active else it.remoteVpnActiveId,
+            )
+        }
+        if (Settings.current().remoteVpnEnabled) restartIfRunning()
+    }
+
+    fun setRemoteActive(id: String) {
+        Settings.update { it.copy(remoteVpnActiveId = id) }
+        if (Settings.current().remoteVpnEnabled) restartIfRunning()
+    }
+
+    fun setRemoteVpnEnabled(enabled: Boolean) {
+        Settings.update { it.copy(remoteVpnEnabled = enabled) }
+        restartIfRunning()
+    }
+
+    fun setRemoteServices(csv: String) {
+        Settings.update { it.copy(remoteVpnServices = csv) }
+        if (Settings.current().remoteVpnEnabled) restartIfRunning()
+    }
+
+    fun setRemoteDomains(text: String) {
+        Settings.update { it.copy(remoteVpnDomains = text) }
+        if (Settings.current().remoteVpnEnabled) restartIfRunning()
+    }
+
+    fun setRemoteBalance(enabled: Boolean) {
+        Settings.update { it.copy(remoteVpnBalance = enabled) }
+        if (Settings.current().remoteVpnEnabled) restartIfRunning()
+    }
+
+    fun setRemoteAllTraffic(enabled: Boolean) {
+        Settings.update { it.copy(remoteVpnAllTraffic = enabled) }
+        if (Settings.current().remoteVpnEnabled) restartIfRunning()
+    }
+
+    fun setRemoteAllowInsecure(enabled: Boolean) {
+        Settings.update { it.copy(remoteVpnAllowInsecure = enabled) }
+        if (Settings.current().remoteVpnEnabled) restartIfRunning()
     }
 
     /**

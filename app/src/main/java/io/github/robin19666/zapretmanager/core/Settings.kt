@@ -19,6 +19,18 @@ data class AppSettings(
     val perDomainExtraLists: String = "",
     /** При двух сбоях сторожа пробовать следующую стратегию из результатов теста. */
     val autoRotateStrategies: Boolean = true,
+    /** Встроенный remote VPN-клиент для доменов, где не помогает desync. */
+    val remoteVpnEnabled: Boolean = false,
+    /** JSON-массив RemoteVpnProfile. */
+    val remoteVpnProfiles: String = "",
+    val remoteVpnActiveId: String = "",
+    val remoteVpnBalance: Boolean = false,
+    val remoteVpnAllTraffic: Boolean = false,
+    /** CSV идентификаторов сервисов/списков, которые идут через remote VPN. */
+    val remoteVpnServices: String = "YouTube,Discord,Instagram,Cloudflare",
+    /** CSV дополнительных доменов для remote VPN. */
+    val remoteVpnDomains: String = "",
+    val remoteVpnAllowInsecure: Boolean = false,
     val autostartDpi: Boolean = false,
     val autostartTg: Boolean = false,
     val vpnIpv6: Boolean = false,
@@ -107,6 +119,14 @@ object Settings {
             perDomainConfigs = prefs.getString("perDomainConfigs", d.perDomainConfigs) ?: d.perDomainConfigs,
             perDomainExtraLists = prefs.getString("perDomainExtraLists", d.perDomainExtraLists) ?: d.perDomainExtraLists,
             autoRotateStrategies = prefs.getBoolean("autoRotateStrategies", d.autoRotateStrategies),
+            remoteVpnEnabled = prefs.getBoolean("remoteVpnEnabled", d.remoteVpnEnabled),
+            remoteVpnProfiles = prefs.getString("remoteVpnProfiles", d.remoteVpnProfiles) ?: d.remoteVpnProfiles,
+            remoteVpnActiveId = prefs.getString("remoteVpnActiveId", d.remoteVpnActiveId) ?: d.remoteVpnActiveId,
+            remoteVpnBalance = prefs.getBoolean("remoteVpnBalance", d.remoteVpnBalance),
+            remoteVpnAllTraffic = prefs.getBoolean("remoteVpnAllTraffic", d.remoteVpnAllTraffic),
+            remoteVpnServices = prefs.getString("remoteVpnServices", d.remoteVpnServices) ?: d.remoteVpnServices,
+            remoteVpnDomains = prefs.getString("remoteVpnDomains", d.remoteVpnDomains) ?: d.remoteVpnDomains,
+            remoteVpnAllowInsecure = prefs.getBoolean("remoteVpnAllowInsecure", d.remoteVpnAllowInsecure),
             autostartDpi = prefs.getBoolean("autostartDpi", d.autostartDpi),
             autostartTg = prefs.getBoolean("autostartTg", d.autostartTg),
             vpnIpv6 = prefs.getBoolean("vpnIpv6", d.vpnIpv6),
@@ -182,6 +202,14 @@ object Settings {
             // Интерфейсные и «основной процесс» ключи — асинхронно.
             .putBoolean("autostartDpi", s.autostartDpi)
             .putBoolean("autoRotateStrategies", s.autoRotateStrategies)
+            .putBoolean("remoteVpnEnabled", s.remoteVpnEnabled)
+            .putString("remoteVpnProfiles", s.remoteVpnProfiles)
+            .putString("remoteVpnActiveId", s.remoteVpnActiveId)
+            .putBoolean("remoteVpnBalance", s.remoteVpnBalance)
+            .putBoolean("remoteVpnAllTraffic", s.remoteVpnAllTraffic)
+            .putString("remoteVpnServices", s.remoteVpnServices)
+            .putString("remoteVpnDomains", s.remoteVpnDomains)
+            .putBoolean("remoteVpnAllowInsecure", s.remoteVpnAllowInsecure)
             .putBoolean("autostartTg", s.autostartTg)
             .putString("themeMode", s.themeMode)
             .putBoolean("themeDark", s.themeMode == "dark")

@@ -174,6 +174,17 @@ object PerDomain {
         return extraConfigFor(settings.perDomainExtraLists, key)
     }
 
+    /** Домены сервиса или дополнительного списка — для remote VPN-маршрутов. */
+    fun domainSuffixes(context: Context, id: String): List<String> {
+        services.firstOrNull { it.id == id }?.let { service ->
+            return domainsFor(context, service.listIds, service.defaultDomains)
+        }
+        extraLists.firstOrNull { it.id == id }?.let { extra ->
+            return domainsFor(context, listOf(extra.listId), extra.defaultDomains)
+        }
+        return emptyList()
+    }
+
     private fun globalArgs(context: Context, settings: AppSettings): String =
         settings.customArgs.trim().ifBlank { Strategies.resolve(context, settings.strategyId).args }
 

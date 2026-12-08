@@ -1,0 +1,128 @@
+package io.github.robin19666.zapretmanager
+
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
+import io.github.robin19666.zapretmanager.core.AppSettings
+import io.github.robin19666.zapretmanager.remote.RemoteVpnProfile
+import io.github.robin19666.zapretmanager.remote.RemoteVpnStore
+import io.github.robin19666.zapretmanager.remote.SingBoxConfig
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = "ru")
+class RemoteVpnTest {
+    private val context: Context = ApplicationProvider.getApplicationContext()
+
+    @Test
+    fun parsesVlessReality() {
+        val link = "vless://123e4567-e89b-12d3-a456-426614174000@example.com:443" +
+            "?security=reality&sni=www.google.com&fp=chrome&pbk=abc&sid=01&type=tcp&flow=xtls-rprx-vision" +
+            "#Home"
+        val profile = RemoteVpnProfile.parseLink(link)
+        assertNotNull(profile)
+        assertEquals("vless", profile?.protocol)
+        assertEquals("example.com", profile?.server)
+        assertEquals(443, profile?.port)
+        assertTrue(profile?.reality == true)
+        assertEquals("abc", profile?.publicKey)
+        assertEquals("Home", profile?.name)
+    }
+
+    @Test
+    fun parsesTrojanWebSocket() {
+        val link = "trojan://secret@example.org:8443?security=tls&sni=example.org&type=ws&path=%2Fws&host=cdn.example.org#Work"
+        val profile = RemoteVpnProfile.parseLink(link)
+        assertNotNull(profile)
+        assertEquals("trojan", profile?.protocol)
+        assertEquals("/ws", profile?.path)
+        assertEquals("cdn.example.org", profile?.host)
+        assertEquals("Work", profile?.name)
+    }
+
+    @Test
+    fun parsesShadowsocks() {
+        val userInfo = java.util.Base64.getEncoder().encodeToString("aes-256-gcm:secret".toByteArray())
+        val profile = RemoteVpnProfile.parseLink("ss://$userInfo@example.net:8388#SS")
+        assertNotNull(profile)
+        assertEquals("shadowsocks", profile?.protocol)
+        assertEquals("aes-256-gcm", profile?.method)
+        assertEquals("secret", profile?.password)
+        assertEquals(8388, profile?.port)
+    }
+
+    @Test
+    fun parsesVmessAndSubscription() {
+        val json = JSONObject()
+            .put("v", "2")
+            .put("ps", "VM")
+            .put("add", "vm.example.com")
+            .put("port", "443")
+            .put("id", "123e4567-e89b-12d3-a456-426614174000")
+            .put("aid", "0")
+            .put("net", "ws")
+            .put("path", "/vm")
+            .put("tls", "tls")
+            .put("host", "cdn.example.com")
+        val vmess = "vmess://" + java.util.Base64.getEncoder().encodeToString(json.toString().toByteArray())
+        val profile = RemoteVpnProfile.parseLink(vmess)
+        assertEquals("vmess", profile?.protocol)
+        assertEquals("ws", profile?.transport)
+        assertEquals("/vm", profile?.path)
+
+        val subscription = java.util.Base64.getEncoder().encodeToString(
+            (vmess + "\n" +
+                "trojan://secret@example.org:8443?security=tls#T").toByteArray(),
+        )
+        val parsed = RemoteVpnProfile.parseSubscription(subscription)
+        assertEquals(2, parsed.size)
+    }
+
+    @Test
+    fun storeDeduplicatesAndRoundTrips() {
+        val link = "vless://123e4567-e89b-12d3-a456-426614174000@example.com:443" +
+            "?security=tls&sni=example.com#One"
+        val (json, profile) = RemoteVpnStore.addLink("", link)
+        assertNotNull(profile)
+        val (again, duplicate) = RemoteVpnStore.addLink(json, link)
+        assertEquals(1, RemoteVpnStore.profiles(again).size)
+        assertNotNull(duplicate)
+        val restored = RemoteVpnStore.profiles(again).first()
+        assertEquals(profile?.id, restored.id)
+        assertEquals("example.com", restored.server)
+    }
+
+    @Test
+    fun configRoutesSelectedServicesToRemoteAndRestToByedpi() {
+        val profile = RemoteVpnProfile(
+            id = "p1",
+            name = "Test",
+            protocol = "vless",
+            server = "example.com",
+            port = 443,
+            uuid = "123e4567-e89b-12d3-a456-426614174000",
+            tls = true,
+            sni = "example.com",
+        )
+        val settings = AppSettings(
+            remoteVpnEnabled = true,
+            remoteVpnServices = "YouTube",
+            remoteVpnActiveId = "p1",
+        )
+        val config = SingBoxConfig.build(context, settings, listOf(profile))
+        assertNotNull(config)
+        val root = JSONObject(config!!)
+        assertEquals(2080, root.getJSONArray("inbounds").getJSONObject(0).getInt("listen_port"))
+        val route = root.getJSONObject("route")
+        assertEquals("byedpi", route.getString("final"))
+        val rule = route.getJSONArray("rules").getJSONObject(0)
+        assertEquals("proxy", rule.getString("outbound"))
+        assertTrue(rule.getJSONArray("domain_suffix").length() > 0)
+    }
+}

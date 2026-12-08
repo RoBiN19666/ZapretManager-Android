@@ -1,0 +1,295 @@
+package io.github.robin19666.zapretmanager.remote
+
+import java.net.URI
+import java.net.URLDecoder
+import java.util.Base64
+import java.util.UUID
+import org.json.JSONObject
+
+/**
+ * Один сервер remote VPN. Поддерживаются ссылки, которые понимает sing-box:
+ * VLESS (TLS/Reality), Trojan, Shadowsocks, VMess, Hysteria2.
+ *
+ * Секреты не логируются. ID детерминированный: одна и та же ссылка при повторном
+ * импорте не создаёт дубль.
+ */
+data class RemoteVpnProfile(
+    val id: String,
+    val name: String,
+    val protocol: String,
+    val server: String,
+    val port: Int,
+    val uuid: String = "",
+    val password: String = "",
+    val method: String = "",
+    val alterId: Int = 0,
+    val tls: Boolean = true,
+    val reality: Boolean = false,
+    val sni: String = "",
+    val fingerprint: String = "chrome",
+    val publicKey: String = "",
+    val shortId: String = "",
+    val transport: String = "tcp",
+    val path: String = "",
+    val host: String = "",
+    val serviceName: String = "",
+    val flow: String = "",
+    val allowInsecure: Boolean = false,
+) {
+    val summary: String get() = "$protocol · $server:$port"
+
+    fun toJson(): JSONObject = JSONObject().apply {
+        put("id", id)
+        put("name", name)
+        put("protocol", protocol)
+        put("server", server)
+        put("port", port)
+        put("uuid", uuid)
+        put("password", password)
+        put("method", method)
+        put("alterId", alterId)
+        put("tls", tls)
+        put("reality", reality)
+        put("sni", sni)
+        put("fingerprint", fingerprint)
+        put("publicKey", publicKey)
+        put("shortId", shortId)
+        put("transport", transport)
+        put("path", path)
+        put("host", host)
+        put("serviceName", serviceName)
+        put("flow", flow)
+        put("allowInsecure", allowInsecure)
+    }
+
+    companion object {
+        fun fromJson(json: JSONObject): RemoteVpnProfile? {
+            val protocol = json.optString("protocol")
+            val server = json.optString("server")
+            val port = json.optInt("port")
+            if (protocol.isBlank() || server.isBlank() || port !in 1..65535) return null
+            return RemoteVpnProfile(
+                id = json.optString("id").ifBlank { UUID.randomUUID().toString() },
+                name = json.optString("name").ifBlank { "$server:$port" },
+                protocol = protocol,
+                server = server,
+                port = port,
+                uuid = json.optString("uuid"),
+                password = json.optString("password"),
+                method = json.optString("method"),
+                alterId = json.optInt("alterId"),
+                tls = json.optBoolean("tls", true),
+                reality = json.optBoolean("reality"),
+                sni = json.optString("sni"),
+                fingerprint = json.optString("fingerprint", "chrome"),
+                publicKey = json.optString("publicKey"),
+                shortId = json.optString("shortId"),
+                transport = json.optString("transport", "tcp"),
+                path = json.optString("path"),
+                host = json.optString("host"),
+                serviceName = json.optString("serviceName"),
+                flow = json.optString("flow"),
+                allowInsecure = json.optBoolean("allowInsecure"),
+            )
+        }
+
+        fun parseLink(raw: String): RemoteVpnProfile? {
+            val link = raw.trim()
+            if (link.isEmpty()) return null
+            return when {
+                link.startsWith("vless://", true) -> parseVless(link)
+                link.startsWith("trojan://", true) -> parseTrojan(link)
+                link.startsWith("ss://", true) -> parseShadowsocks(link)
+                link.startsWith("vmess://", true) -> parseVmess(link)
+                link.startsWith("hysteria2://", true) -> parseHysteria2(link)
+                else -> null
+            }
+        }
+
+        fun parseSubscription(text: String): List<RemoteVpnProfile> {
+            var body = text.trim()
+            if (body.isEmpty()) return emptyList()
+            if (!body.contains("://")) {
+                body = runCatching {
+                    String(Base64.getMimeDecoder().decode(body), Charsets.UTF_8)
+                }.getOrDefault(body)
+            }
+            return body.lineSequence()
+                .map { it.trim() }
+                .filter { it.contains("://") }
+                .mapNotNull { parseLink(it) }
+                .distinctBy { it.id }
+                .toList()
+        }
+
+        private fun parseVless(link: String): RemoteVpnProfile? {
+            val uri = runCatching { URI(link) }.getOrNull() ?: return null
+            val uuid = uri.userInfo?.substringBefore(':') ?: return null
+            val host = uri.host ?: return null
+            val port = uri.port.takeIf { it in 1..65535 } ?: return null
+            val q = query(uri)
+            val security = q["security"].orEmpty()
+            val reality = security.equals("reality", true)
+            val tls = reality || security.equals("tls", true)
+            if (!tls) return null
+            val network = q["type"].orEmpty().ifBlank { "tcp" }
+            val path = q["path"].orEmpty()
+            val hostHeader = q["host"].orEmpty()
+            val serviceName = q["serviceName"].orEmpty()
+            val profile = RemoteVpnProfile(
+                id = stableId(link),
+                name = nameOf(uri, host, port),
+                protocol = "vless",
+                server = host,
+                port = port,
+                uuid = uuid,
+                tls = true,
+                reality = reality,
+                sni = q["sni"].orEmpty().ifBlank { hostHeader.ifBlank { host } },
+                fingerprint = q["fp"].orEmpty().ifBlank { "chrome" },
+                publicKey = q["pbk"].orEmpty(),
+                shortId = q["sid"].orEmpty(),
+                transport = network,
+                path = path,
+                host = hostHeader,
+                serviceName = serviceName,
+                flow = q["flow"].orEmpty(),
+                allowInsecure = insecure(q),
+            )
+            if (reality && profile.publicKey.isBlank()) return null
+            return profile
+        }
+
+        private fun parseTrojan(link: String): RemoteVpnProfile? {
+            val uri = runCatching { URI(link) }.getOrNull() ?: return null
+            val password = uri.userInfo?.substringBefore(':') ?: return null
+            val host = uri.host ?: return null
+            val port = uri.port.takeIf { it in 1..65535 } ?: return null
+            val q = query(uri)
+            return RemoteVpnProfile(
+                id = stableId(link),
+                name = nameOf(uri, host, port),
+                protocol = "trojan",
+                server = host,
+                port = port,
+                password = password,
+                tls = true,
+                sni = q["sni"].orEmpty().ifBlank { q["host"].orEmpty().ifBlank { host } },
+                fingerprint = q["fp"].orEmpty().ifBlank { "chrome" },
+                transport = q["type"].orEmpty().ifBlank { "tcp" },
+                path = q["path"].orEmpty(),
+                host = q["host"].orEmpty(),
+                serviceName = q["serviceName"].orEmpty(),
+                allowInsecure = insecure(q),
+            )
+        }
+
+        private fun parseShadowsocks(link: String): RemoteVpnProfile? {
+            val body = link.removePrefix("ss://").substringBefore('#').trim()
+            val name = fragment(link)
+            val decoded = if (body.contains('@')) {
+                val userInfo = body.substringBefore('@')
+                val hostPart = body.substringAfter('@')
+                val user = decodeBase64(userInfo) ?: return null
+                "$user@$hostPart"
+            } else {
+                decodeBase64(body) ?: return null
+            }
+            val userInfo = decoded.substringBefore('@')
+            val hostPort = decoded.substringAfter('@')
+            val method = userInfo.substringBefore(':', missingDelimiterValue = "")
+            val password = userInfo.substringAfter(':', missingDelimiterValue = "")
+            if (method.isBlank() || password.isEmpty()) return null
+            val host = hostPort.substringBeforeLast(':').trim('[', ']')
+            val port = hostPort.substringAfterLast(':').toIntOrNull() ?: return null
+            if (host.isBlank() || port !in 1..65535) return null
+            return RemoteVpnProfile(
+                id = stableId(link),
+                name = name.ifBlank { "$host:$port" },
+                protocol = "shadowsocks",
+                server = host,
+                port = port,
+                password = password,
+                method = method,
+                tls = false,
+            )
+        }
+
+        private fun parseVmess(link: String): RemoteVpnProfile? {
+            val raw = decodeBase64(link.removePrefix("vmess://").substringBefore('#')) ?: return null
+            val json = runCatching { JSONObject(raw) }.getOrNull() ?: return null
+            val host = json.optString("add")
+            val port = json.optInt("port")
+            val uuid = json.optString("id")
+            if (host.isBlank() || port !in 1..65535 || uuid.isBlank()) return null
+            val tls = json.optString("tls").equals("tls", true)
+            return RemoteVpnProfile(
+                id = stableId(link),
+                name = json.optString("ps").ifBlank { "$host:$port" },
+                protocol = "vmess",
+                server = host,
+                port = port,
+                uuid = uuid,
+                alterId = json.optInt("aid"),
+                tls = tls,
+                sni = json.optString("sni").ifBlank { json.optString("host") },
+                transport = json.optString("net").ifBlank { "tcp" },
+                path = json.optString("path"),
+                host = json.optString("host"),
+                serviceName = json.optString("path"),
+                allowInsecure = json.optBoolean("allowInsecure"),
+            )
+        }
+
+        private fun parseHysteria2(link: String): RemoteVpnProfile? {
+            val uri = runCatching { URI(link) }.getOrNull() ?: return null
+            val password = uri.userInfo?.substringBefore(':') ?: return null
+            val host = uri.host ?: return null
+            val port = uri.port.takeIf { it in 1..65535 } ?: return null
+            val q = query(uri)
+            return RemoteVpnProfile(
+                id = stableId(link),
+                name = nameOf(uri, host, port),
+                protocol = "hysteria2",
+                server = host,
+                port = port,
+                password = password,
+                tls = true,
+                sni = q["sni"].orEmpty().ifBlank { host },
+                allowInsecure = insecure(q),
+            )
+        }
+
+        private fun query(uri: URI): Map<String, String> {
+            val raw = uri.rawQuery ?: return emptyMap()
+            return raw.split('&').mapNotNull { part ->
+                if (part.isBlank()) return@mapNotNull null
+                val key = part.substringBefore('=').let(::decode)
+                val value = part.substringAfter('=', "").let(::decode)
+                key to value
+            }.toMap()
+        }
+
+        private fun decode(value: String): String =
+            runCatching { URLDecoder.decode(value, "UTF-8") }.getOrDefault(value)
+
+        private fun insecure(q: Map<String, String>): Boolean =
+            q["allowInsecure"] == "1" || q["insecure"] == "1"
+
+        private fun nameOf(uri: URI, host: String, port: Int): String =
+            fragment(uri.toString()).ifBlank { "$host:$port" }
+
+        private fun fragment(link: String): String {
+            val raw = link.substringAfter('#', "")
+            return decode(raw).trim()
+        }
+
+        private fun stableId(link: String): String =
+            UUID.nameUUIDFromBytes(link.trim().toByteArray()).toString()
+
+        private fun decodeBase64(raw: String): String? = runCatching {
+            val normalized = raw.trim().replace('-', '+').replace('_', '/')
+            String(Base64.getMimeDecoder().decode(normalized), Charsets.UTF_8)
+        }.getOrNull()
+    }
+}

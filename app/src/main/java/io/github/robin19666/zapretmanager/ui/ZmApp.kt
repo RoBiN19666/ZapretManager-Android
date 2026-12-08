@@ -52,6 +52,7 @@ import io.github.robin19666.zapretmanager.ui.screens.AutotuneScreen
 import io.github.robin19666.zapretmanager.ui.screens.DiagnosticsScreen
 import io.github.robin19666.zapretmanager.ui.screens.HostsScreen
 import io.github.robin19666.zapretmanager.ui.screens.NetworkProfilesScreen
+import io.github.robin19666.zapretmanager.ui.screens.RemoteVpnScreen
 import io.github.robin19666.zapretmanager.ui.screens.SettingsScreen
 import io.github.robin19666.zapretmanager.ui.screens.SiteCheckScreen
 import io.github.robin19666.zapretmanager.ui.screens.SiteListsScreen
@@ -277,6 +278,7 @@ fun ZmApp(vm: ZmViewModel) {
                 )
                 "diagnostics" -> DiagnosticsScreen(vm) { current = "settings" }
                 "lists" -> SiteListsScreen(vm) { current = "settings" }
+                "vpn" -> RemoteVpnScreen(vm) { current = "settings" }
                 "sitecheck" -> SiteCheckScreen { current = "settings" }
                 "network" -> NetworkProfilesScreen(vm) { current = "settings" }
                 "hosts" -> HostsScreen(vm) { current = "settings" }

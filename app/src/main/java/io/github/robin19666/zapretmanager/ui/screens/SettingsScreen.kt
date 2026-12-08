@@ -913,6 +913,7 @@ private fun SettingsHub(onOpen: (String) -> Unit) {
         Triple(SEC_LOOK, stringResource(R.string.section_look), stringResource(R.string.hub_look)),
         Triple(SEC_AUTOSTART, stringResource(R.string.section_autostart), stringResource(R.string.hub_autostart)),
         Triple(SEC_TUNNEL, stringResource(R.string.section_tunnel), stringResource(R.string.hub_tunnel)),
+        Triple("vpn", stringResource(R.string.section_vpn), stringResource(R.string.hub_vpn)),
         Triple(SEC_POWER, stringResource(R.string.section_power), stringResource(R.string.hub_power)),
         Triple(SEC_DATA, stringResource(R.string.section_data), stringResource(R.string.hub_data)),
         Triple(SEC_NETWORK, stringResource(R.string.section_network), stringResource(R.string.hub_network)),

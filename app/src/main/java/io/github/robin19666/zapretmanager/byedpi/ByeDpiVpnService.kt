@@ -17,6 +17,8 @@ import io.github.robin19666.zapretmanager.core.LogBus
 import io.github.robin19666.zapretmanager.core.Notifications
 import io.github.robin19666.zapretmanager.core.Settings
 import io.github.robin19666.zapretmanager.core.SplitMode
+import io.github.robin19666.zapretmanager.remote.RemoteVpn
+import io.github.robin19666.zapretmanager.remote.SingBoxConfig
 import java.io.FileDescriptor
 import java.net.InetSocketAddress
 import java.net.Socket
@@ -247,6 +249,15 @@ class ByeDpiVpnService : VpnService() {
                 return
             }
 
+            val remoteStarted = if (settings.remoteVpnEnabled) {
+                RemoteVpn.startFromSettings(this, settings)
+            } else {
+                false
+            }
+            if (settings.remoteVpnEnabled && !remoteStarted) {
+                LogBus.w("VPN", "Remote VPN не запустился — работаю только через byedpi")
+            }
+            val tunnelPort = if (remoteStarted) SingBoxConfig.LISTEN_PORT else SOCKS_PORT
             val yaml = buildString {
                 appendLine("tunnel:")
                 appendLine("  mtu: 8500")
@@ -254,7 +265,7 @@ class ByeDpiVpnService : VpnService() {
                 appendLine("  task-stack-size: 81920")
                 appendLine("socks5:")
                 appendLine("  address: $SOCKS_HOST")
-                appendLine("  port: $SOCKS_PORT")
+                appendLine("  port: $tunnelPort")
                 appendLine("  udp: udp")
             }
             val tunnelResult = Native.startTunnel(yaml, descriptor.fd)
@@ -273,6 +284,10 @@ class ByeDpiVpnService : VpnService() {
                 Thread.sleep(1500)
                 if (!Native.isByedpiRunning()) {
                     if (!stopping) fail("byedpi завершился: ${Native.lastError()}")
+                    break
+                }
+                if (remoteStarted && !RemoteVpn.isRunning()) {
+                    if (!stopping) fail("remote VPN завершился")
                     break
                 }
                 if (!Native.tunnelRunning()) {
@@ -378,6 +393,7 @@ class ByeDpiVpnService : VpnService() {
     private fun cleanup() {
         // Остановка штатная (пользователь или ошибка): восстанавливать нечего.
         EngineMemory.setDpiWanted(this, false)
+        runCatching { RemoteVpn.stop() }
         runCatching { Native.stopTunnel() }
         runCatching { Native.stopByedpi() }
         runCatching { tun?.close() }
