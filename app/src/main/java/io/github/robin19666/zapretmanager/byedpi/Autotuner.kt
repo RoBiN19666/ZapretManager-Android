@@ -364,7 +364,7 @@ object Autotuner {
                 current = leader.candidate,
                 message = "Финальная проверка: ${position + 1} из ${finals.size}",
             )
-            val verified = test(leader.candidate, timeoutMs = FINAL_TIMEOUT_MS, quick = false)
+            val verified = test(leader.candidate, timeoutMs = FINAL_TIMEOUT_MS)
             val index = results.indexOfFirst { it.candidate.args.trim() == verified.candidate.args.trim() }
             if (index >= 0) results[index] = verified else results += verified
             publish(context, results)
@@ -375,7 +375,6 @@ object Autotuner {
     private suspend fun test(
         candidate: AutoCandidate,
         timeoutMs: Int = CANDIDATE_TIMEOUT_MS,
-        quick: Boolean = true,
     ): AutoResult {
         Settings.update { it.copy(customArgs = candidate.args) }
         DpiEngine.startNow()
@@ -393,7 +392,6 @@ object Autotuner {
         val checks = NetCheck.run(
             socksPort = ByeDpiVpnService.SOCKS_PORT,
             timeoutMs = timeoutMs,
-            quick = quick,
         )
         val passed = checks.count { it.ok }
         val average = checks.filter { it.ok }.map { it.millis }.average().toLong()

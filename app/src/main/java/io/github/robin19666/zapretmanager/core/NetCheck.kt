@@ -52,24 +52,24 @@ object NetCheck {
     /**
      * @param socksPort порт byedpi: запросы к сервисам пойдут через туннель с desync.
      * @param timeoutMs таймаут одного запроса.
-     * @param quick первые три цели: для сторожа и чернового прохода автоподбора,
-     *   финальная проверка и тест стратегий всегда идут по всем целям.
+     *
+     * Все цели проверяются всегда, в том числе Instagram: иначе кандидат
+     * автоподбора мог получить 3/3, ни разу не столкнувшись с блокировкой
+     * Instagram, и выиграть только за счёт меньшей задержки.
      */
     suspend fun run(
         socksPort: Int? = null,
         timeoutMs: Int = 7_000,
-        quick: Boolean = false,
     ): List<SiteCheck> = withContext(Dispatchers.IO) {
         val proxy = if (socksPort != null && socksPort > 0) {
             Proxy(Proxy.Type.SOCKS, InetSocketAddress("127.0.0.1", socksPort))
         } else {
             Proxy.NO_PROXY
         }
-        val list = if (quick) targets.take(3) else targets
         // Проверки независимы, поэтому идут параллельно: одна медленная цель
         // больше не растягивает весь прогон и не «съедает» таймаут остальных.
         coroutineScope {
-            list.map { target ->
+            targets.map { target ->
                 async { checkWithRetry(target, proxy, timeoutMs) }
             }.awaitAll()
         }

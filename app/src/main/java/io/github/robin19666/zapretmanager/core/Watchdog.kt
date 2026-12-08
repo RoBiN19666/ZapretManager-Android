@@ -41,7 +41,6 @@ object Watchdog {
                         NetCheck.run(
                             socksPort = ByeDpiVpnService.SOCKS_PORT,
                             timeoutMs = 6_000,
-                            quick = true,
                         )
                     }.getOrDefault(emptyList())
                     val ok = checks.any { it.ok }
