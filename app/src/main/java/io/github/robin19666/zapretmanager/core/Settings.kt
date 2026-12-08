@@ -23,6 +23,8 @@ data class AppSettings(
     val remoteVpnEnabled: Boolean = false,
     /** JSON-массив RemoteVpnProfile. */
     val remoteVpnProfiles: String = "",
+    /** JSON RemoteVpnSubscription: имя, URL, трафик, автообновление. */
+    val remoteVpnSubscription: String = "",
     val remoteVpnActiveId: String = "",
     val remoteVpnBalance: Boolean = false,
     val remoteVpnAllTraffic: Boolean = false,
@@ -123,6 +125,7 @@ object Settings {
             autoRotateStrategies = prefs.getBoolean("autoRotateStrategies", d.autoRotateStrategies),
             remoteVpnEnabled = prefs.getBoolean("remoteVpnEnabled", d.remoteVpnEnabled),
             remoteVpnProfiles = prefs.getString("remoteVpnProfiles", d.remoteVpnProfiles) ?: d.remoteVpnProfiles,
+            remoteVpnSubscription = prefs.getString("remoteVpnSubscription", d.remoteVpnSubscription) ?: d.remoteVpnSubscription,
             remoteVpnActiveId = prefs.getString("remoteVpnActiveId", d.remoteVpnActiveId) ?: d.remoteVpnActiveId,
             remoteVpnBalance = prefs.getBoolean("remoteVpnBalance", d.remoteVpnBalance),
             remoteVpnAllTraffic = prefs.getBoolean("remoteVpnAllTraffic", d.remoteVpnAllTraffic),
@@ -207,6 +210,7 @@ object Settings {
             .putBoolean("autoRotateStrategies", s.autoRotateStrategies)
             .putBoolean("remoteVpnEnabled", s.remoteVpnEnabled)
             .putString("remoteVpnProfiles", s.remoteVpnProfiles)
+            .putString("remoteVpnSubscription", s.remoteVpnSubscription)
             .putString("remoteVpnActiveId", s.remoteVpnActiveId)
             .putBoolean("remoteVpnBalance", s.remoteVpnBalance)
             .putBoolean("remoteVpnAllTraffic", s.remoteVpnAllTraffic)

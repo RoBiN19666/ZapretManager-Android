@@ -1,7 +1,9 @@
 package io.github.robin19666.zapretmanager.ui.screens
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -9,23 +11,30 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -39,6 +48,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -51,6 +61,8 @@ import io.github.robin19666.zapretmanager.remote.RemoteVpn
 import io.github.robin19666.zapretmanager.remote.RemoteVpnPing
 import io.github.robin19666.zapretmanager.remote.RemoteVpnProfile
 import io.github.robin19666.zapretmanager.remote.RemoteVpnStore
+import io.github.robin19666.zapretmanager.remote.RemoteVpnSubscription
+import io.github.robin19666.zapretmanager.remote.RemoteVpnSubscriptionHeaders
 import io.github.robin19666.zapretmanager.remote.SingBoxConfig
 import io.github.robin19666.zapretmanager.ui.ChipFlow
 import io.github.robin19666.zapretmanager.ui.GhostButton
@@ -70,6 +82,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import androidx.compose.ui.res.stringResource
 
+private data class FetchedSubscription(
+    val text: String,
+    val title: String,
+    val traffic: RemoteVpnSubscriptionHeaders.Traffic,
+)
+
 /**
  * «Свой VPN»: импорт VLESS/Reality, Trojan, Shadowsocks, VMess, Hysteria2,
  * подписки и QR. Трафик выбранных сервисов уходит в remote outbound, остальной —
@@ -83,6 +101,9 @@ fun RemoteVpnScreen(vm: ZmViewModel, onBack: () -> Unit) {
     val profiles = remember(settings.remoteVpnProfiles) {
         RemoteVpnStore.profiles(settings.remoteVpnProfiles)
     }
+    val subscriptionInfo = remember(settings.remoteVpnSubscription) {
+        RemoteVpnSubscription.fromJson(settings.remoteVpnSubscription)
+    }
     val available = remember { RemoteVpn.available(context) }
     val portUp = remember(settings.remoteVpnEnabled) {
         Ports.isListening(SingBoxConfig.LISTEN_PORT)
@@ -93,6 +114,7 @@ fun RemoteVpnScreen(vm: ZmViewModel, onBack: () -> Unit) {
     var renameTarget by remember { mutableStateOf<RemoteVpnProfile?>(null) }
     var renameText by remember { mutableStateOf("") }
     var pings by remember { mutableStateOf<Map<String, Long>>(emptyMap()) }
+    var menuFor by remember { mutableStateOf<String?>(null) }
 
     fun addLinks(raw: String) {
         val text = raw.trim()
@@ -120,12 +142,12 @@ fun RemoteVpnScreen(vm: ZmViewModel, onBack: () -> Unit) {
         }
     }
 
-    fun importSubscription() {
-        val url = subscription.trim()
+    fun importSubscription(target: String = subscription.trim()) {
+        val url = target.trim()
         if (url.isEmpty() || busy) return
         busy = true
         scope.launch {
-            val text = withContext(Dispatchers.IO) {
+            val fetched = withContext(Dispatchers.IO) {
                 runCatching {
                     val connection = (URL(url).openConnection() as HttpURLConnection).apply {
                         connectTimeout = 8_000
@@ -133,22 +155,50 @@ fun RemoteVpnScreen(vm: ZmViewModel, onBack: () -> Unit) {
                         setRequestProperty("User-Agent", "ZapretManager-Android")
                     }
                     try {
-                        connection.inputStream.bufferedReader().use { it.readText() }
+                        val text = connection.inputStream.bufferedReader().use { it.readText() }
+                        FetchedSubscription(
+                            text = text,
+                            title = RemoteVpnSubscriptionHeaders.title(connection.getHeaderField("profile-title")),
+                            traffic = RemoteVpnSubscriptionHeaders.traffic(
+                                connection.getHeaderField("subscription-userinfo"),
+                            ),
+                        )
                     } finally {
                         connection.disconnect()
                     }
                 }.getOrNull()
             }
-            val parsed = text?.let { RemoteVpnProfile.parseSubscription(it) }.orEmpty()
-            val added = vm.addRemoteProfiles(parsed)
+            val parsed = fetched?.text?.let { RemoteVpnProfile.parseSubscription(it) }.orEmpty()
             busy = false
-            context.toast(
-                if (added > 0) {
-                    context.getString(R.string.vpn_subscription_added, added)
-                } else {
-                    context.getString(R.string.vpn_subscription_empty)
-                },
+            if (parsed.isEmpty()) {
+                context.toast(context.getString(R.string.vpn_subscription_empty))
+                return@launch
+            }
+            val name = fetched?.title?.takeIf { it.isNotBlank() }
+                ?: runCatching { URL(url).host }.getOrNull().orEmpty()
+            vm.applyRemoteSubscription(
+                url = url,
+                name = name,
+                profiles = parsed,
+                upload = fetched?.traffic?.upload ?: 0L,
+                download = fetched?.traffic?.download ?: 0L,
+                total = fetched?.traffic?.total ?: 0L,
+                expireAt = fetched?.traffic?.expireAt ?: 0L,
             )
+            subscription = ""
+            context.toast(context.getString(R.string.vpn_subscription_added, parsed.size))
+        }
+    }
+
+    androidx.compose.runtime.LaunchedEffect(
+        subscriptionInfo?.updatedAt,
+        subscriptionInfo?.autoUpdate,
+    ) {
+        val info = subscriptionInfo ?: return@LaunchedEffect
+        if (info.autoUpdate && info.url.isNotBlank() &&
+            System.currentTimeMillis() - info.updatedAt > 12 * 60 * 60 * 1000L
+        ) {
+            importSubscription(info.url)
         }
     }
 
@@ -217,136 +267,221 @@ fun RemoteVpnScreen(vm: ZmViewModel, onBack: () -> Unit) {
             }
         }
 
-        item {
-            ZmCard {
-                SectionTitle(stringResource(R.string.vpn_add))
-                OutlinedTextField(
-                    value = link,
-                    onValueChange = { link = it },
-                    label = { Text(stringResource(R.string.vpn_link)) },
-                    placeholder = {
-                        Text(
-                            stringResource(R.string.vpn_links_hint),
-                            fontSize = 10.sp,
-                        )
-                    },
-                    minLines = 3,
-                    maxLines = 6,
-                    modifier = Modifier.fillMaxWidth(),
-                    textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = ZmColors.accent,
-                        unfocusedBorderColor = ZmColors.divider,
-                    ),
-                )
-                Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PrimaryButton(
-                        stringResource(R.string.vpn_add_action),
-                        modifier = Modifier.weight(1f),
-                        enabled = link.isNotBlank(),
-                    ) { addLinks(link) }
-                    GhostButton(
-                        stringResource(R.string.vpn_qr),
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        scanLauncher.launch(
-                            ScanOptions()
-                                .setDesiredBarcodeFormats(ScanOptions.QR_CODE)
-                                .setPrompt(context.getString(R.string.vpn_qr_prompt))
-                                .setBeepEnabled(false)
-                                .setOrientationLocked(false),
-                        )
-                    }
-                }
-                Spacer(Modifier.height(8.dp))
-                OutlinedTextField(
-                    value = subscription,
-                    onValueChange = { subscription = it },
-                    label = { Text(stringResource(R.string.vpn_subscription)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = ZmColors.accent,
-                        unfocusedBorderColor = ZmColors.divider,
-                    ),
-                )
-                Spacer(Modifier.height(6.dp))
-                GhostButton(
-                    stringResource(R.string.vpn_subscription_import),
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = subscription.isNotBlank() && !busy,
-                ) { importSubscription() }
-            }
-        }
-
         if (profiles.isNotEmpty()) {
             item {
                 ZmCard {
-                    SectionTitle(stringResource(R.string.vpn_profiles, profiles.size))
-                    profiles.forEach { profile ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                subscriptionInfo?.name?.takeIf { it.isNotBlank() }
+                                    ?: stringResource(R.string.vpn_my_profiles),
+                                fontSize = 20.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                if (subscriptionInfo != null) {
+                                    formatDate(subscriptionInfo.updatedAt) + " · " +
+                                        stringResource(R.string.vpn_profiles, profiles.size)
+                                } else {
+                                    stringResource(R.string.vpn_profiles, profiles.size)
+                                },
+                                fontSize = 10.sp,
+                                color = ZmColors.textSecondary,
+                            )
+                        }
+                        if (subscriptionInfo != null) {
+                            IconButton(
+                                onClick = { importSubscription(subscriptionInfo.url) },
+                                enabled = !busy,
+                            ) {
+                                Icon(
+                                    Icons.Rounded.Refresh,
+                                    contentDescription = stringResource(R.string.vpn_subscription_import),
+                                    tint = ZmColors.textSecondary,
+                                )
+                            }
+                        }
+                        IconButton(onClick = { profiles.forEach { ping(it) } }) {
+                            Icon(
+                                Icons.Rounded.Speed,
+                                contentDescription = stringResource(R.string.vpn_ping_all),
+                                tint = ZmColors.textSecondary,
+                            )
+                        }
+                    }
+                    subscriptionInfo?.let { info ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                stringResource(R.string.vpn_traffic),
+                                fontSize = 10.sp,
+                                color = ZmColors.textSecondary,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Text(
+                                "${RemoteVpnSubscriptionHeaders.formatBytes(info.used)} / " +
+                                    if (info.hasTraffic) {
+                                        RemoteVpnSubscriptionHeaders.formatBytes(info.total)
+                                    } else {
+                                        "∞"
+                                    },
+                                fontSize = 10.sp,
+                                color = ZmColors.textSecondary,
+                            )
+                        }
+                        if (info.hasTraffic) {
+                            val fraction = (info.used.toFloat() / info.total.toFloat()).coerceIn(0f, 1f)
+                            LinearProgressIndicator(
+                                progress = { fraction },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 4.dp)
+                                    .height(5.dp),
+                                color = ZmColors.accent,
+                                trackColor = ZmColors.divider.copy(alpha = 0.4f),
+                            )
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                stringResource(R.string.vpn_auto_update, 12),
+                                fontSize = 10.sp,
+                                color = ZmColors.textSecondary,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Switch(
+                                checked = info.autoUpdate,
+                                onCheckedChange = { vm.setRemoteSubscriptionAutoUpdate(it) },
+                            )
+                        }
+                    }
+                    HorizontalDivider(
+                        modifier = Modifier.padding(vertical = 4.dp),
+                        color = ZmColors.divider.copy(alpha = 0.45f),
+                    )
+                    profiles.forEachIndexed { index, profile ->
                         val active = settings.remoteVpnActiveId == profile.id ||
                             (settings.remoteVpnActiveId.isBlank() && profile == profiles.first())
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .then(
+                                    if (active) {
+                                        Modifier.background(
+                                            ZmColors.accent.copy(alpha = 0.09f),
+                                            RoundedCornerShape(12.dp),
+                                        )
+                                    } else {
+                                        Modifier
+                                    },
+                                )
                                 .clickable { vm.setRemoteActive(profile.id) }
-                                .padding(vertical = 6.dp),
+                                .padding(vertical = 7.dp, horizontal = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Icon(
-                                Icons.Rounded.CheckCircle,
-                                contentDescription = null,
-                                tint = if (active) ZmColors.accent else ZmColors.divider,
-                            )
-                            Spacer(Modifier.width(8.dp))
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .background(
+                                        if (active) ZmColors.accent.copy(alpha = 0.18f)
+                                        else ZmColors.textSecondary.copy(alpha = 0.13f),
+                                        RoundedCornerShape(11.dp),
+                                    ),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    Icons.Rounded.Public,
+                                    contentDescription = null,
+                                    tint = if (active) ZmColors.accent else ZmColors.textSecondary,
+                                    modifier = Modifier.size(23.dp),
+                                )
+                            }
+                            Spacer(Modifier.width(10.dp))
                             Column(Modifier.weight(1f)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        profile.name,
+                                        fontSize = 15.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = ZmColors.textPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f, fill = false),
+                                    )
+                                    if (active) {
+                                        Spacer(Modifier.width(4.dp))
+                                        Icon(
+                                            Icons.Rounded.Check,
+                                            contentDescription = null,
+                                            tint = ZmColors.accent,
+                                            modifier = Modifier.size(14.dp),
+                                        )
+                                    }
+                                }
                                 Text(
-                                    profile.name,
-                                    fontSize = 13.sp,
-                                    color = if (active) ZmColors.accent else ZmColors.textPrimary,
+                                    profileLabel(profile),
+                                    fontSize = 10.sp,
+                                    color = ZmColors.textSecondary,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
-                                Text(profile.summary, fontSize = 10.sp, color = ZmColors.textSecondary)
-                                pings[profile.id]?.let { ms ->
-                                    Text(
-                                        if (ms < 0) {
-                                            stringResource(R.string.vpn_ping_fail)
-                                        } else {
-                                            stringResource(R.string.vpn_ping_result, ms)
+                            }
+                            pings[profile.id]?.let { ms ->
+                                Text(
+                                    if (ms < 0) "—" else stringResource(R.string.vpn_ping_result, ms),
+                                    fontSize = 10.sp,
+                                    color = if (ms < 0) ZmColors.textSecondary else ZmColors.accent,
+                                )
+                            }
+                            Box {
+                                IconButton(onClick = { menuFor = profile.id }) {
+                                    Icon(
+                                        Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                        contentDescription = null,
+                                        tint = ZmColors.textSecondary,
+                                    )
+                                }
+                                DropdownMenu(
+                                    expanded = menuFor == profile.id,
+                                    onDismissRequest = { menuFor = null },
+                                ) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.vpn_ping)) },
+                                        onClick = {
+                                            menuFor = null
+                                            ping(profile)
                                         },
-                                        fontSize = 10.sp,
-                                        color = if (ms < 0) ZmColors.textSecondary else ZmColors.accent,
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.vpn_rename)) },
+                                        onClick = {
+                                            menuFor = null
+                                            renameTarget = profile
+                                            renameText = profile.name
+                                        },
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.vpn_make_active)) },
+                                        onClick = {
+                                            menuFor = null
+                                            vm.setRemoteActive(profile.id)
+                                        },
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.vpn_delete)) },
+                                        onClick = {
+                                            menuFor = null
+                                            vm.removeRemoteProfile(profile.id)
+                                        },
                                     )
                                 }
                             }
-                            IconButton(onClick = { ping(profile) }) {
-                                Icon(
-                                    Icons.Rounded.Speed,
-                                    contentDescription = stringResource(R.string.vpn_ping),
-                                    tint = ZmColors.textSecondary,
-                                )
-                            }
-                            IconButton(
-                                onClick = {
-                                    renameTarget = profile
-                                    renameText = profile.name
-                                },
-                            ) {
-                                Icon(
-                                    Icons.Rounded.Edit,
-                                    contentDescription = stringResource(R.string.vpn_rename),
-                                    tint = ZmColors.textSecondary,
-                                )
-                            }
-                            IconButton(onClick = { vm.removeRemoteProfile(profile.id) }) {
-                                Icon(
-                                    Icons.Rounded.DeleteOutline,
-                                    contentDescription = stringResource(R.string.vpn_delete),
-                                    tint = ZmColors.textSecondary,
-                                )
-                            }
+                        }
+                        if (index != profiles.lastIndex) {
+                            HorizontalDivider(
+                                color = ZmColors.divider.copy(alpha = 0.25f),
+                                modifier = Modifier.padding(start = 54.dp),
+                            )
                         }
                     }
                 }
@@ -432,6 +567,69 @@ fun RemoteVpnScreen(vm: ZmViewModel, onBack: () -> Unit) {
         }
 
         item {
+            ZmCard {
+                SectionTitle(stringResource(R.string.vpn_add))
+                OutlinedTextField(
+                    value = link,
+                    onValueChange = { link = it },
+                    label = { Text(stringResource(R.string.vpn_link)) },
+                    placeholder = {
+                        Text(
+                            stringResource(R.string.vpn_links_hint),
+                            fontSize = 10.sp,
+                        )
+                    },
+                    minLines = 3,
+                    maxLines = 6,
+                    modifier = Modifier.fillMaxWidth(),
+                    textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = ZmColors.accent,
+                        unfocusedBorderColor = ZmColors.divider,
+                    ),
+                )
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PrimaryButton(
+                        stringResource(R.string.vpn_add_action),
+                        modifier = Modifier.weight(1f),
+                        enabled = link.isNotBlank(),
+                    ) { addLinks(link) }
+                    GhostButton(
+                        stringResource(R.string.vpn_qr),
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        scanLauncher.launch(
+                            ScanOptions()
+                                .setDesiredBarcodeFormats(ScanOptions.QR_CODE)
+                                .setPrompt(context.getString(R.string.vpn_qr_prompt))
+                                .setBeepEnabled(false)
+                                .setOrientationLocked(false),
+                        )
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = subscription,
+                    onValueChange = { subscription = it },
+                    label = { Text(stringResource(R.string.vpn_subscription)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = ZmColors.accent,
+                        unfocusedBorderColor = ZmColors.divider,
+                    ),
+                )
+                Spacer(Modifier.height(6.dp))
+                GhostButton(
+                    stringResource(R.string.vpn_subscription_import),
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = subscription.isNotBlank() && !busy,
+                ) { importSubscription() }
+            }
+        }
+
+        item {
             Text(
                 stringResource(R.string.vpn_security_note),
                 fontSize = 10.sp,
@@ -470,4 +668,36 @@ fun RemoteVpnScreen(vm: ZmViewModel, onBack: () -> Unit) {
             },
         )
     }
+}
+
+private fun profileLabel(profile: RemoteVpnProfile): String {
+    val protocol = when (profile.protocol) {
+        "vless" -> "VLESS"
+        "trojan" -> "Trojan"
+        "shadowsocks" -> "Shadowsocks"
+        "vmess" -> "VMess"
+        "hysteria2" -> "Hysteria"
+        else -> profile.protocol
+    }
+    val transport = when (profile.transport.lowercase()) {
+        "tcp" -> "TCP"
+        "ws", "websocket" -> "WS"
+        "grpc" -> "GRPC"
+        "http", "xhttp" -> "XHTTP"
+        "quic" -> "QUIC"
+        else -> profile.transport.uppercase()
+    }
+    val security = when {
+        profile.reality -> "REALITY"
+        profile.protocol == "shadowsocks" -> "AEAD"
+        profile.tls -> "TLS"
+        else -> ""
+    }
+    return listOf(protocol, transport, security).filter { it.isNotBlank() }.joinToString(" / ")
+}
+
+private fun formatDate(timestamp: Long): String {
+    if (timestamp <= 0L) return "—"
+    return java.text.SimpleDateFormat("dd.MM.yyyy HH:mm", java.util.Locale.getDefault())
+        .format(java.util.Date(timestamp))
 }

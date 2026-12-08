@@ -13,6 +13,8 @@ import io.github.robin19666.zapretmanager.core.LogBus
 import io.github.robin19666.zapretmanager.core.NetworkInfo
 import io.github.robin19666.zapretmanager.remote.RemoteVpnProfile
 import io.github.robin19666.zapretmanager.remote.RemoteVpnStore
+import io.github.robin19666.zapretmanager.remote.RemoteVpnSubscription
+import java.util.UUID
 import io.github.robin19666.zapretmanager.core.Settings
 import io.github.robin19666.zapretmanager.core.UpdateManager
 import io.github.robin19666.zapretmanager.tgproxy.TgProxyController
@@ -109,6 +111,57 @@ class ZmViewModel(application: Application) : AndroidViewModel(application) {
         }
         if (Settings.current().remoteVpnEnabled) restartIfRunning()
         return added
+    }
+
+    fun applyRemoteSubscription(
+        url: String,
+        name: String,
+        profiles: List<RemoteVpnProfile>,
+        upload: Long = 0L,
+        download: Long = 0L,
+        total: Long = 0L,
+        expireAt: Long = 0L,
+    ) {
+        if (profiles.isEmpty()) return
+        val current = Settings.current()
+        val old = RemoteVpnSubscription.fromJson(current.remoteVpnSubscription)
+        val oldIds = old?.profileIds?.toSet().orEmpty()
+        val manual = RemoteVpnStore.profiles(current.remoteVpnProfiles).filterNot { it.id in oldIds }
+        val (json, _) = RemoteVpnStore.addAll(RemoteVpnStore.save(manual), profiles)
+        val all = RemoteVpnStore.profiles(json)
+        val ids = profiles.map { it.id }.filter { id -> all.any { it.id == id } }
+        val active = current.remoteVpnActiveId
+            .takeIf { id -> all.any { it.id == id } }
+            ?: ids.firstOrNull()
+            ?: all.firstOrNull()?.id.orEmpty()
+        val subscription = RemoteVpnSubscription(
+            id = old?.id ?: UUID.nameUUIDFromBytes(url.toByteArray()).toString(),
+            name = name.ifBlank { old?.name.orEmpty() },
+            url = url,
+            updatedAt = System.currentTimeMillis(),
+            autoUpdate = old?.autoUpdate ?: true,
+            upload = upload,
+            download = download,
+            total = total,
+            expireAt = expireAt,
+            profileIds = ids,
+        )
+        Settings.update {
+            it.copy(
+                remoteVpnProfiles = json,
+                remoteVpnSubscription = subscription.toJson(),
+                remoteVpnActiveId = active,
+            )
+        }
+        if (Settings.current().remoteVpnEnabled) restartIfRunning()
+    }
+
+    fun setRemoteSubscriptionAutoUpdate(enabled: Boolean) {
+        val current = Settings.current()
+        val subscription = RemoteVpnSubscription.fromJson(current.remoteVpnSubscription) ?: return
+        Settings.update {
+            it.copy(remoteVpnSubscription = subscription.copy(autoUpdate = enabled).toJson())
+        }
     }
 
     fun removeRemoteProfile(id: String) {

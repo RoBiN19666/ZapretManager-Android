@@ -549,4 +549,9 @@
     <string name="vpn_cancel">Cancel</string>
     <string name="vpn_auto">byedpi first, VPN on failure</string>
     <string name="vpn_auto_sub">byedpi is checked per service; remote is used only when the check fails</string>
+    <string name="vpn_my_profiles">My profiles</string>
+    <string name="vpn_ping_all">Ping all</string>
+    <string name="vpn_traffic">Traffic</string>
+    <string name="vpn_auto_update">Auto-update — %1$d h</string>
+    <string name="vpn_make_active">Make active</string>
 </resources>

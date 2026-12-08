@@ -99,6 +99,35 @@ class RemoteVpnTest {
     }
 
     @Test
+    fun subscriptionMetadataRoundTrips() {
+        val sub = io.github.robin19666.zapretmanager.remote.RemoteVpnSubscription(
+            name = "tel_homkom",
+            url = "https://example.com/sub",
+            updatedAt = 1_700_000_000_000L,
+            total = 1024L,
+            profileIds = listOf("a", "b"),
+        )
+        val restored = io.github.robin19666.zapretmanager.remote.RemoteVpnSubscription.fromJson(sub.toJson())
+        assertEquals("tel_homkom", restored?.name)
+        assertEquals(1024L, restored?.total)
+        assertEquals(listOf("a", "b"), restored?.profileIds)
+    }
+
+    @Test
+    fun parsesSubscriptionHeaders() {
+        val traffic = io.github.robin19666.zapretmanager.remote.RemoteVpnSubscriptionHeaders.traffic(
+            "upload=100; download=200; total=1000; expire=1700000000",
+        )
+        assertEquals(100L, traffic.upload)
+        assertEquals(300L, traffic.upload + traffic.download)
+        assertEquals(1000L, traffic.total)
+        val title = io.github.robin19666.zapretmanager.remote.RemoteVpnSubscriptionHeaders.title(
+            "base64:" + java.util.Base64.getEncoder().encodeToString("My VPN".toByteArray()),
+        )
+        assertEquals("My VPN", title)
+    }
+
+    @Test
     fun parsesMultipleLinksAndRenamesProfile() {
         val a = "vless://123e4567-e89b-12d3-a456-426614174000@a.example:443?security=tls&sni=a.example#A"
         val b = "trojan://secret@b.example:8443?security=tls#B"

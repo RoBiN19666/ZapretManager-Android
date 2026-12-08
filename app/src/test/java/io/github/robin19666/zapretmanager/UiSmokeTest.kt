@@ -14,6 +14,10 @@ import io.github.robin19666.zapretmanager.ui.ZmDestination
 import io.github.robin19666.zapretmanager.ui.NavGlyph
 import io.github.robin19666.zapretmanager.ui.theme.ZapretManagerTheme
 import androidx.compose.material3.Text
+import android.app.Application
+import androidx.test.core.app.ApplicationProvider
+import io.github.robin19666.zapretmanager.ui.ZmViewModel
+import io.github.robin19666.zapretmanager.ui.screens.RemoteVpnScreen
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -34,6 +38,18 @@ class UiSmokeTest {
 
     @get:Rule
     val rule = createComposeRule()
+
+    @Test
+    fun remoteVpnScreenRendersInsteadOfBlankPage() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val vm = ZmViewModel(app)
+        rule.setContent {
+            ZapretManagerTheme(darkTheme = true, newYear = false) {
+                RemoteVpnScreen(vm) {}
+            }
+        }
+        rule.onNodeWithText("Свой VPN").assertExists()
+    }
 
     @Test
     fun primaryButtonCallsOnClick() {

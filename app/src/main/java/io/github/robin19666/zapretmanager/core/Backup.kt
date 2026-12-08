@@ -243,6 +243,7 @@ object Backup {
         put("autoRotateStrategies", s.autoRotateStrategies)
         put("remoteVpnEnabled", s.remoteVpnEnabled)
         put("remoteVpnProfiles", s.remoteVpnProfiles)
+        put("remoteVpnSubscription", s.remoteVpnSubscription)
         put("remoteVpnActiveId", s.remoteVpnActiveId)
         put("remoteVpnBalance", s.remoteVpnBalance)
         put("remoteVpnAllTraffic", s.remoteVpnAllTraffic)
@@ -301,6 +302,7 @@ object Backup {
             autoRotateStrategies = bool("autoRotateStrategies", fallback.autoRotateStrategies),
             remoteVpnEnabled = bool("remoteVpnEnabled", fallback.remoteVpnEnabled),
             remoteVpnProfiles = str("remoteVpnProfiles", fallback.remoteVpnProfiles),
+            remoteVpnSubscription = str("remoteVpnSubscription", fallback.remoteVpnSubscription),
             remoteVpnActiveId = str("remoteVpnActiveId", fallback.remoteVpnActiveId),
             remoteVpnBalance = bool("remoteVpnBalance", fallback.remoteVpnBalance),
             remoteVpnAllTraffic = bool("remoteVpnAllTraffic", fallback.remoteVpnAllTraffic),
