@@ -97,6 +97,7 @@ object Autotuner {
     private val cancelled = AtomicBoolean(false)
     private var originalArgs: String = ""
     private var originalStrategyId: String = "general"
+    private var originalPerDomainEnabled: Boolean = false
     private var runSnapshot: NetworkSnapshot = NetworkSnapshot.NONE
     /** Движок был включён до автоподбора — после прогона возвращаем его в работу. */
     private var restoreEngine: Boolean = false
@@ -143,10 +144,18 @@ object Autotuner {
         val current = Settings.current()
         originalArgs = current.customArgs
         originalStrategyId = current.strategyId
+        originalPerDomainEnabled = current.perDomainEnabled
         restoreEngine = DpiEngine.state.value.running || DpiEngine.state.value.busy
         runSnapshot = NetworkInfo.current(context)
         // Как и в тесте стратегий: если процесс убьют, настройки вернёт журнал.
-        TuningJournal.save(context, originalStrategyId, originalArgs)
+        TuningJournal.save(
+            context,
+            originalStrategyId,
+            originalArgs,
+            originalPerDomainEnabled,
+        )
+        // Автоподбор проверяет кандидатов, а не текущие per-domain группы.
+        Settings.update { it.copy(perDomainEnabled = false) }
         // Новый прогон заменяет прошлые результаты только этой сети.
         RunHistory.clearAuto(context, runSnapshot.matchKey)
         cancelled.set(false)
@@ -217,7 +226,13 @@ object Autotuner {
     }
 
     private fun restoreOriginal() {
-        Settings.update { it.copy(strategyId = originalStrategyId, customArgs = originalArgs) }
+        Settings.update {
+            it.copy(
+                strategyId = originalStrategyId,
+                customArgs = originalArgs,
+                perDomainEnabled = originalPerDomainEnabled,
+            )
+        }
     }
 
     private suspend fun run(context: Context) {
@@ -228,7 +243,7 @@ object Autotuner {
             // следующий startNow() попадает в умирающий сервис и теряется.
             if (DpiEngine.state.value.phase != EnginePhase.STOPPED) DpiEngine.stopAndWait()
 
-            scoreStage(context, "Готовые пресеты", presetCandidates(), results)
+            scoreStage(context, "Готовые пресеты", presetCandidates(context), results)
             scoreStage(context, "Базовые техники", baseCandidates(), results)
 
             val bestBase = _state.value.best ?: run {
@@ -431,9 +446,17 @@ object Autotuner {
      * Готовые пресеты участвуют в отборе: на практике заботливо подобранные
      * наборы из byedpi и ByeByeDPI часто выигрывают у самодельных комбинаций.
      */
-    internal fun presetCandidates(): List<AutoCandidate> =
-        (Strategies.builtin + Strategies.authorPresets)
-            .map { AutoCandidate("пресет: ${it.title}", it.args) }
+    internal fun presetCandidates(context: Context? = null): List<AutoCandidate> {
+        // В рабочем режиме берём весь список: встроенные, авторские и загруженные
+        // из ByeByeDPI. Раньше автоподбор тестировал только builtin + author,
+        // поэтому «готовые шаблоны» с 2/4 в нём вообще не участвовали.
+        val list = if (context != null) {
+            Strategies.all(context)
+        } else {
+            Strategies.builtin + Strategies.authorPresets
+        }
+        return list.map { AutoCandidate("пресет: ${it.title}", it.args) }
+    }
 
     internal fun baseCandidates(): List<AutoCandidate> = listOf(
         AutoCandidate("split 1", "-s1"),

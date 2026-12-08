@@ -20,9 +20,16 @@ object TuningJournal {
 
     private fun file(context: Context): File = File(context.filesDir, FILE_NAME)
 
-    fun save(context: Context, strategyId: String, customArgs: String) {
+    fun save(
+        context: Context,
+        strategyId: String,
+        customArgs: String,
+        perDomainEnabled: Boolean,
+    ) {
         runCatching {
-            file(context).writeText(strategyId + "\n" + customArgs)
+            file(context).writeText(
+                strategyId + "\n" + customArgs + "\n" + perDomainEnabled,
+            )
         }.onFailure {
             LogBus.w("Автоподбор", "Не удалось сохранить исходные настройки: ${it.message}")
         }
@@ -42,10 +49,18 @@ object TuningJournal {
         val text = runCatching { file.readText() }.getOrNull()
         file.delete()
         if (text == null) return false
-        val strategyId = text.substringBefore('\n')
-        val customArgs = text.substringAfter('\n', "")
+        val lines = text.lines()
+        val strategyId = lines.getOrNull(0).orEmpty()
+        val customArgs = lines.getOrNull(1).orEmpty()
+        val perDomain = lines.getOrNull(2)?.trim()?.toBooleanStrictOrNull()
         if (strategyId.isBlank()) return false
-        Settings.update { it.copy(strategyId = strategyId, customArgs = customArgs) }
+        Settings.update {
+            it.copy(
+                strategyId = strategyId,
+                customArgs = customArgs,
+                perDomainEnabled = perDomain ?: it.perDomainEnabled,
+            )
+        }
         LogBus.w("Автоподбор", "Прошлый перебор прервался — возвращена прежняя стратегия «$strategyId»")
         return true
     }

@@ -95,6 +95,7 @@ object StrategyTester {
     private val cancelled = AtomicBoolean(false)
     private var originalStrategyId: String = "general"
     private var originalCustomArgs: String = ""
+    private var originalPerDomainEnabled: Boolean = false
     private var runSnapshot: NetworkSnapshot = NetworkSnapshot.NONE
     /** Движок был включён до теста — после прогона возвращаем его в работу. */
     private var restoreEngine: Boolean = false
@@ -146,11 +147,20 @@ object StrategyTester {
         val settings = Settings.current()
         originalStrategyId = settings.strategyId
         originalCustomArgs = settings.customArgs
+        originalPerDomainEnabled = settings.perDomainEnabled
         restoreEngine = DpiEngine.state.value.running || DpiEngine.state.value.busy
         runSnapshot = NetworkInfo.current(context)
         // Страховка на случай, если процесс убьют посреди перебора: значения
         // вернёт TuningJournal при следующем запуске приложения.
-        TuningJournal.save(context, originalStrategyId, originalCustomArgs)
+        TuningJournal.save(
+            context,
+            originalStrategyId,
+            originalCustomArgs,
+            originalPerDomainEnabled,
+        )
+        // Тест проверяет именно кандидата, а не текущие per-domain группы:
+        // иначе все проверки шли бы по одной и той же конфигурации.
+        Settings.update { it.copy(perDomainEnabled = false) }
         // Новый прогон заменяет прошлые результаты только этой сети: у остальных
         // сетей свои прогоны, и трогать их нельзя.
         RunHistory.clearTest(context, runSnapshot.matchKey)
@@ -341,7 +351,11 @@ object StrategyTester {
             // Тест — временная операция: возвращаем стратегию и аргументы,
             // которые были у пользователя до его запуска.
             Settings.update {
-                it.copy(strategyId = originalStrategyId, customArgs = originalCustomArgs)
+                it.copy(
+                    strategyId = originalStrategyId,
+                    customArgs = originalCustomArgs,
+                    perDomainEnabled = originalPerDomainEnabled,
+                )
             }
             // Не оставляем пользователя без интернета: если движок был включён
             // до прогона, поднимаем его снова уже с исходными настройками.
