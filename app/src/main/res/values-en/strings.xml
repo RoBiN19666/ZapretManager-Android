@@ -556,4 +556,11 @@
     <string name="vpn_make_active">Make active</string>
     <string name="vpn_per_connection">Per-connection (experimental)</string>
     <string name="vpn_per_connection_sub">TCP router tries byedpi first; if the transport stays silent, that connection is retried through the VPN</string>
+    <string name="vpn_diagnose">VPN diagnostics</string>
+    <string name="vpn_bottom_bar">Show VPN in bottom bar</string>
+    <string name="vpn_bottom_bar_sub">A separate VPN tab instead of opening it from More</string>
+    <string name="tab_vpn">VPN</string>
+    <string name="vpn_collapse">Collapse profiles</string>
+    <string name="vpn_unsupported">transport is not supported by sing-box</string>
+    <string name="vpn_expand">Expand profiles</string>
 </resources>

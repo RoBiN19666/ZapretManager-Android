@@ -11,6 +11,7 @@ import io.github.robin19666.zapretmanager.byedpi.StrategyTester
 import io.github.robin19666.zapretmanager.core.EnginePhase
 import io.github.robin19666.zapretmanager.core.LogBus
 import io.github.robin19666.zapretmanager.core.NetworkInfo
+import io.github.robin19666.zapretmanager.remote.RemoteVpnPingStore
 import io.github.robin19666.zapretmanager.remote.RemoteVpnProfile
 import io.github.robin19666.zapretmanager.remote.RemoteVpnStore
 import io.github.robin19666.zapretmanager.remote.RemoteVpnSubscription
@@ -156,6 +157,13 @@ class ZmViewModel(application: Application) : AndroidViewModel(application) {
         if (Settings.current().remoteVpnEnabled) restartIfRunning()
     }
 
+    fun saveRemotePing(id: String, ms: Long) {
+        val current = Settings.current()
+        val values = RemoteVpnPingStore.decode(current.remoteVpnPings).toMutableMap()
+        values[id] = ms
+        Settings.update { it.copy(remoteVpnPings = RemoteVpnPingStore.encode(values)) }
+    }
+
     fun setRemoteSubscriptionAutoUpdate(enabled: Boolean) {
         val current = Settings.current()
         val subscription = RemoteVpnSubscription.fromJson(current.remoteVpnSubscription) ?: return
@@ -180,6 +188,10 @@ class ZmViewModel(application: Application) : AndroidViewModel(application) {
     fun setRemoteActive(id: String) {
         Settings.update { it.copy(remoteVpnActiveId = id) }
         if (Settings.current().remoteVpnEnabled) restartIfRunning()
+    }
+
+    fun setShowVpnInBottomBar(enabled: Boolean) {
+        Settings.update { it.copy(showVpnInBottomBar = enabled) }
     }
 
     fun setRemoteVpnEnabled(enabled: Boolean) {

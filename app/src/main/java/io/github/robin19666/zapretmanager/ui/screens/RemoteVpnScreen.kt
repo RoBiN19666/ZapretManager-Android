@@ -2,6 +2,8 @@ package io.github.robin19666.zapretmanager.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -19,6 +22,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Speed
@@ -59,6 +64,7 @@ import io.github.robin19666.zapretmanager.byedpi.PerDomain
 import io.github.robin19666.zapretmanager.core.Ports
 import io.github.robin19666.zapretmanager.remote.RemoteVpn
 import io.github.robin19666.zapretmanager.remote.RemoteVpnPing
+import io.github.robin19666.zapretmanager.remote.RemoteVpnPingStore
 import io.github.robin19666.zapretmanager.remote.RemoteVpnProfile
 import io.github.robin19666.zapretmanager.remote.RemoteVpnStore
 import io.github.robin19666.zapretmanager.remote.RemoteVpnSubscription
@@ -113,8 +119,13 @@ fun RemoteVpnScreen(vm: ZmViewModel, onBack: () -> Unit) {
     var busy by remember { mutableStateOf(false) }
     var renameTarget by remember { mutableStateOf<RemoteVpnProfile?>(null) }
     var renameText by remember { mutableStateOf("") }
-    var pings by remember { mutableStateOf<Map<String, Long>>(emptyMap()) }
+    var pings by remember(settings.remoteVpnPings) {
+        mutableStateOf(RemoteVpnPingStore.decode(settings.remoteVpnPings))
+    }
     var menuFor by remember { mutableStateOf<String?>(null) }
+    var diagnostics by remember { mutableStateOf<String?>(null) }
+    var diagnosing by remember { mutableStateOf(false) }
+    var expanded by remember { mutableStateOf(true) }
 
     fun addLinks(raw: String) {
         val text = raw.trim()
@@ -138,7 +149,9 @@ fun RemoteVpnScreen(vm: ZmViewModel, onBack: () -> Unit) {
     fun ping(profile: RemoteVpnProfile) {
         scope.launch {
             val ms = withContext(Dispatchers.IO) { RemoteVpnPing.tcp(profile) }
-            pings = pings + (profile.id to (ms ?: -1L))
+            val value = ms ?: -1L
+            pings = pings + (profile.id to value)
+            vm.saveRemotePing(profile.id, value)
         }
     }
 
@@ -253,6 +266,12 @@ fun RemoteVpnScreen(vm: ZmViewModel, onBack: () -> Unit) {
                     enabled = available && profiles.isNotEmpty(),
                     onCheckedChange = { vm.setRemoteVpnEnabled(it) },
                 )
+                SwitchRow(
+                    title = stringResource(R.string.vpn_bottom_bar),
+                    subtitle = stringResource(R.string.vpn_bottom_bar_sub),
+                    checked = settings.showVpnInBottomBar,
+                    onCheckedChange = { vm.setShowVpnInBottomBar(it) },
+                )
                 Text(
                     when {
                         !available -> stringResource(R.string.vpn_unavailable_abi)
@@ -264,6 +283,22 @@ fun RemoteVpnScreen(vm: ZmViewModel, onBack: () -> Unit) {
                     fontSize = 11.sp,
                     color = if (portUp) ZmColors.accent else ZmColors.textSecondary,
                 )
+                Spacer(Modifier.height(6.dp))
+                GhostButton(
+                    stringResource(R.string.vpn_diagnose),
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = available && !diagnosing,
+                ) {
+                    if (!diagnosing) {
+                        diagnosing = true
+                        scope.launch {
+                            diagnostics = withContext(Dispatchers.IO) {
+                                RemoteVpn.diagnostics(context, settings)
+                            }
+                            diagnosing = false
+                        }
+                    }
+                }
             }
         }
 
@@ -271,6 +306,15 @@ fun RemoteVpnScreen(vm: ZmViewModel, onBack: () -> Unit) {
             item {
                 ZmCard {
                     Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = { expanded = !expanded }) {
+                            Icon(
+                                if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                                contentDescription = stringResource(
+                                    if (expanded) R.string.vpn_collapse else R.string.vpn_expand,
+                                ),
+                                tint = ZmColors.textSecondary,
+                            )
+                        }
                         Column(Modifier.weight(1f)) {
                             Text(
                                 subscriptionInfo?.name?.takeIf { it.isNotBlank() }
@@ -359,6 +403,7 @@ fun RemoteVpnScreen(vm: ZmViewModel, onBack: () -> Unit) {
                         modifier = Modifier.padding(vertical = 4.dp),
                         color = ZmColors.divider.copy(alpha = 0.45f),
                     )
+                    if (expanded) {
                     profiles.forEachIndexed { index, profile ->
                         val active = settings.remoteVpnActiveId == profile.id ||
                             (settings.remoteVpnActiveId.isBlank() && profile == profiles.first())
@@ -425,6 +470,13 @@ fun RemoteVpnScreen(vm: ZmViewModel, onBack: () -> Unit) {
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
+                                if (!profile.supportedBySingBox) {
+                                    Text(
+                                        stringResource(R.string.vpn_unsupported),
+                                        fontSize = 10.sp,
+                                        color = ZmColors.warn,
+                                    )
+                                }
                             }
                             pings[profile.id]?.let { ms ->
                                 Text(
@@ -462,6 +514,7 @@ fun RemoteVpnScreen(vm: ZmViewModel, onBack: () -> Unit) {
                                     )
                                     DropdownMenuItem(
                                         text = { Text(stringResource(R.string.vpn_make_active)) },
+                                        enabled = profile.supportedBySingBox,
                                         onClick = {
                                             menuFor = null
                                             vm.setRemoteActive(profile.id)
@@ -483,6 +536,7 @@ fun RemoteVpnScreen(vm: ZmViewModel, onBack: () -> Unit) {
                                 modifier = Modifier.padding(start = 54.dp),
                             )
                         }
+                    }
                     }
                 }
             }
@@ -644,6 +698,31 @@ fun RemoteVpnScreen(vm: ZmViewModel, onBack: () -> Unit) {
                 modifier = Modifier.padding(horizontal = 4.dp),
             )
         }
+    }
+
+    diagnostics?.let { report ->
+        AlertDialog(
+            onDismissRequest = { diagnostics = null },
+            title = { Text(stringResource(R.string.vpn_diagnose)) },
+            text = {
+                Column(
+                    Modifier
+                        .heightIn(max = 420.dp)
+                        .verticalScroll(rememberScrollState()),
+                ) {
+                    Text(
+                        report,
+                        fontSize = 10.sp,
+                        fontFamily = FontFamily.Monospace,
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { diagnostics = null }) {
+                    Text(stringResource(R.string.vpn_cancel))
+                }
+            },
+        )
     }
 
     renameTarget?.let { target ->

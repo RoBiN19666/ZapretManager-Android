@@ -21,7 +21,8 @@ object RemoteVpn {
     private var process: Process? = null
     private var logThread: Thread? = null
 
-    fun available(context: Context): Boolean = binary(context)?.isFile == true
+    fun available(context: Context): Boolean =
+        File(context.applicationInfo.nativeLibraryDir, BINARY).isFile
 
     fun startFromSettings(context: Context, settings: AppSettings): Boolean {
         if (!settings.remoteVpnEnabled) return false
@@ -54,6 +55,14 @@ object RemoteVpn {
             LogBus.e("VPN", "Не удалось записать конфиг: ${it.message}")
             return false
         }
+        val check = runCommand(binary.absolutePath, "check", "-c", config.absolutePath)
+        if (!check.startsWith("exit=0")) {
+            LogBus.e("VPN", "sing-box check не прошёл: ${check.take(900)}")
+            return false
+        }
+        val portBusy = Ports.isListening(SingBoxConfig.LISTEN_PORT)
+        if (portBusy) LogBus.w("VPN", "порт ${SingBoxConfig.LISTEN_PORT} уже занят до запуска")
+        val output = StringBuilder()
         return runCatching {
             val builder = ProcessBuilder(binary.absolutePath, "run", "-c", config.absolutePath)
                 .directory(context.filesDir)
@@ -64,7 +73,10 @@ object RemoteVpn {
             logThread = Thread({
                 runCatching {
                     p.inputStream.bufferedReader().forEachLine { line ->
-                        if (line.isNotBlank()) LogBus.d("VPN", line.take(300))
+                        if (line.isNotBlank()) {
+                            if (output.length < 8_000) output.appendLine(line)
+                            LogBus.d("VPN", line.take(300))
+                        }
                     }
                 }
             }, "zm-singbox-log").apply {
@@ -80,12 +92,14 @@ object RemoteVpn {
                 }
                 Thread.sleep(150)
             }
-            val reason = if (!p.isAlive) "процесс завершился" else "порт не открылся"
+            val exit = runCatching { p.exitValue() }.getOrNull()
+            val reason = if (!p.isAlive) "процесс завершился, exit=$exit" else "порт не открылся"
             LogBus.e("VPN", "sing-box не запустился: $reason")
+            if (output.isNotBlank()) LogBus.e("VPN", "sing-box: ${output.toString().take(700)}")
             stop()
             false
         }.getOrElse {
-            LogBus.e("VPN", "Ошибка запуска sing-box: ${it.message}")
+            LogBus.e("VPN", "Ошибка запуска sing-box: ${it.javaClass.simpleName}: ${it.message}")
             stop()
             false
         }
@@ -105,6 +119,60 @@ object RemoteVpn {
         logThread = null
     }
 
+    /**
+     * Диагностика для экрана: проверяет, что бинарник вообще запускается и что
+     * сгенерированный конфиг проходит `sing-box check`. Секреты не печатаются.
+     */
+    fun diagnostics(context: Context, settings: AppSettings): String {
+        val binary = File(context.applicationInfo.nativeLibraryDir, BINARY)
+        val report = StringBuilder()
+        report.appendLine("Файл: ${binary.absolutePath}")
+        report.appendLine("Существует: ${binary.isFile}, размер: ${binary.length()}")
+        report.appendLine("Исполняемый: ${binary.canExecute()}")
+        report.appendLine("Порт ${SingBoxConfig.LISTEN_PORT}: ${Ports.isListening(SingBoxConfig.LISTEN_PORT)}")
+        if (!binary.isFile) return report.toString()
+        report.appendLine("--- sing-box version ---")
+        report.appendLine(runCommand(binary.absolutePath, "version"))
+        val profiles = RemoteVpnStore.profiles(settings.remoteVpnProfiles)
+        if (profiles.isEmpty()) {
+            report.appendLine("--- профилей нет ---")
+            return report.toString()
+        }
+        val config = SingBoxConfig.buildRemoteOnly(context, settings, profiles)
+        if (config == null) {
+            report.appendLine("--- конфиг не собрался ---")
+            return report.toString()
+        }
+        val file = File(context.cacheDir, "vpn-diagnostic.json")
+        runCatching { file.writeText(config) }.onFailure {
+            report.appendLine("Не записал diagnostic config: ${it.message}")
+            return report.toString()
+        }
+        report.appendLine("--- sing-box check ---")
+        report.appendLine(runCommand(binary.absolutePath, "check", "-c", file.absolutePath))
+        runCatching { file.delete() }
+        return report.toString()
+    }
+
+    private fun runCommand(vararg command: String): String = runCatching {
+        val process = ProcessBuilder(*command)
+            .redirectErrorStream(true)
+            .start()
+        val output = StringBuilder()
+        val reader = Thread {
+            runCatching {
+                process.inputStream.bufferedReader().forEachLine { if (output.length < 4_000) output.appendLine(it) }
+            }
+        }.apply { isDaemon = true; start() }
+        if (!process.waitFor(6, java.util.concurrent.TimeUnit.SECONDS)) {
+            process.destroyForcibly()
+            return@runCatching "timeout"
+        }
+        reader.join(1_000)
+        val code = process.exitValue()
+        "exit=$code\n${output.toString().trim()}"
+    }.getOrElse { "${it.javaClass.simpleName}: ${it.message}" }
+
     /** Для экрана настроек: короткий статус без раскрытия секретов. */
     fun status(context: Context, settings: AppSettings): String = when {
         !available(context) -> "недоступен для этой ABI"
@@ -117,8 +185,12 @@ object RemoteVpn {
     private fun binary(context: Context): File? {
         val file = File(context.applicationInfo.nativeLibraryDir, BINARY)
         if (!file.isFile) return null
-        if (!file.canExecute()) file.setExecutable(true)
-        return file.takeIf { it.canExecute() }
+        if (!file.canExecute()) {
+            val changed = file.setExecutable(true)
+            LogBus.w("VPN", "libsingbox.so не executable, setExecutable=$changed")
+        }
+        LogBus.i("VPN", "ядро: ${file.absolutePath}, ${file.length()} Б, exec=${file.canExecute()}")
+        return file
     }
 
     /** Проверка, что через порт действительно можно установить TCP-соединение. */

@@ -14,7 +14,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /** Иконки нижнего меню со своими анимациями. */
-internal enum class NavGlyph { HOME, SLIDERS, PLANE, GEAR }
+internal enum class NavGlyph { HOME, SLIDERS, PLANE, SHIELD, GEAR }
 
 /**
  * Рисует иконку в квадрате [size]×[size].
@@ -41,6 +41,7 @@ internal fun DrawScope.drawNavGlyph(
             NavGlyph.HOME -> drawHome(unit, tint, p, background)
             NavGlyph.SLIDERS -> drawSliders(unit, tint, p)
             NavGlyph.PLANE -> drawPlane(unit, tint, p)
+            NavGlyph.SHIELD -> drawShield(unit, tint, p, background)
             NavGlyph.GEAR -> drawGear(unit, tint, p, background)
         }
     }
@@ -133,6 +134,37 @@ private fun DrawScope.drawPlane(unit: Float, tint: Color, progress: Float) {
         },
         color = tint,
     )
+}
+
+/** Щит: при выборе внутри проявляется галочка. */
+private fun DrawScope.drawShield(unit: Float, tint: Color, progress: Float, background: Color) {
+    fun u(v: Float) = v * unit
+    val shield = Path().apply {
+        moveTo(u(12f), u(2.2f))
+        lineTo(u(20.4f), u(5.2f))
+        lineTo(u(20.4f), u(12.2f))
+        cubicTo(u(20.4f), u(17.4f), u(16.8f), u(20.8f), u(12f), u(22.2f))
+        cubicTo(u(7.2f), u(20.8f), u(3.6f), u(17.4f), u(3.6f), u(12.2f))
+        lineTo(u(3.6f), u(5.2f))
+        close()
+    }
+    drawPath(shield, color = tint)
+    drawPath(
+        shield,
+        color = background,
+        style = Stroke(width = u(1.4f)),
+    )
+    if (progress > 0.05f) {
+        drawPath(
+            Path().apply {
+                moveTo(u(8.1f), u(12.1f))
+                lineTo(u(10.9f), u(14.9f))
+                lineTo(u(16f), u(9.5f))
+            },
+            color = background.copy(alpha = progress),
+            style = Stroke(width = u(2.1f)),
+        )
+    }
 }
 
 private fun DrawScope.drawGear(unit: Float, tint: Color, progress: Float, background: Color) {

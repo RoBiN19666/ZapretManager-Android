@@ -21,10 +21,14 @@ data class AppSettings(
     val autoRotateStrategies: Boolean = true,
     /** Встроенный remote VPN-клиент для доменов, где не помогает desync. */
     val remoteVpnEnabled: Boolean = false,
+    /** Показывать «VPN» отдельной вкладкой в нижнем меню. */
+    val showVpnInBottomBar: Boolean = false,
     /** JSON-массив RemoteVpnProfile. */
     val remoteVpnProfiles: String = "",
     /** JSON RemoteVpnSubscription: имя, URL, трафик, автообновление. */
     val remoteVpnSubscription: String = "",
+    /** JSON id профиля → последний TCP-пинг (мс, -1 = нет ответа). */
+    val remoteVpnPings: String = "",
     val remoteVpnActiveId: String = "",
     val remoteVpnBalance: Boolean = false,
     val remoteVpnAllTraffic: Boolean = false,
@@ -126,8 +130,10 @@ object Settings {
             perDomainExtraLists = prefs.getString("perDomainExtraLists", d.perDomainExtraLists) ?: d.perDomainExtraLists,
             autoRotateStrategies = prefs.getBoolean("autoRotateStrategies", d.autoRotateStrategies),
             remoteVpnEnabled = prefs.getBoolean("remoteVpnEnabled", d.remoteVpnEnabled),
+            showVpnInBottomBar = prefs.getBoolean("showVpnInBottomBar", d.showVpnInBottomBar),
             remoteVpnProfiles = prefs.getString("remoteVpnProfiles", d.remoteVpnProfiles) ?: d.remoteVpnProfiles,
             remoteVpnSubscription = prefs.getString("remoteVpnSubscription", d.remoteVpnSubscription) ?: d.remoteVpnSubscription,
+            remoteVpnPings = prefs.getString("remoteVpnPings", d.remoteVpnPings) ?: d.remoteVpnPings,
             remoteVpnActiveId = prefs.getString("remoteVpnActiveId", d.remoteVpnActiveId) ?: d.remoteVpnActiveId,
             remoteVpnBalance = prefs.getBoolean("remoteVpnBalance", d.remoteVpnBalance),
             remoteVpnAllTraffic = prefs.getBoolean("remoteVpnAllTraffic", d.remoteVpnAllTraffic),
@@ -212,8 +218,10 @@ object Settings {
             .putBoolean("autostartDpi", s.autostartDpi)
             .putBoolean("autoRotateStrategies", s.autoRotateStrategies)
             .putBoolean("remoteVpnEnabled", s.remoteVpnEnabled)
+            .putBoolean("showVpnInBottomBar", s.showVpnInBottomBar)
             .putString("remoteVpnProfiles", s.remoteVpnProfiles)
             .putString("remoteVpnSubscription", s.remoteVpnSubscription)
+            .putString("remoteVpnPings", s.remoteVpnPings)
             .putString("remoteVpnActiveId", s.remoteVpnActiveId)
             .putBoolean("remoteVpnBalance", s.remoteVpnBalance)
             .putBoolean("remoteVpnAllTraffic", s.remoteVpnAllTraffic)

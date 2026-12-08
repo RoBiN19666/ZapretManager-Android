@@ -242,8 +242,10 @@ object Backup {
         put("perDomainExtraLists", s.perDomainExtraLists)
         put("autoRotateStrategies", s.autoRotateStrategies)
         put("remoteVpnEnabled", s.remoteVpnEnabled)
+        put("showVpnInBottomBar", s.showVpnInBottomBar)
         put("remoteVpnProfiles", s.remoteVpnProfiles)
         put("remoteVpnSubscription", s.remoteVpnSubscription)
+        put("remoteVpnPings", s.remoteVpnPings)
         put("remoteVpnActiveId", s.remoteVpnActiveId)
         put("remoteVpnBalance", s.remoteVpnBalance)
         put("remoteVpnAllTraffic", s.remoteVpnAllTraffic)
@@ -302,8 +304,10 @@ object Backup {
             perDomainExtraLists = str("perDomainExtraLists", fallback.perDomainExtraLists),
             autoRotateStrategies = bool("autoRotateStrategies", fallback.autoRotateStrategies),
             remoteVpnEnabled = bool("remoteVpnEnabled", fallback.remoteVpnEnabled),
+            showVpnInBottomBar = bool("showVpnInBottomBar", fallback.showVpnInBottomBar),
             remoteVpnProfiles = str("remoteVpnProfiles", fallback.remoteVpnProfiles),
             remoteVpnSubscription = str("remoteVpnSubscription", fallback.remoteVpnSubscription),
+            remoteVpnPings = str("remoteVpnPings", fallback.remoteVpnPings),
             remoteVpnActiveId = str("remoteVpnActiveId", fallback.remoteVpnActiveId),
             remoteVpnBalance = bool("remoteVpnBalance", fallback.remoteVpnBalance),
             remoteVpnAllTraffic = bool("remoteVpnAllTraffic", fallback.remoteVpnAllTraffic),

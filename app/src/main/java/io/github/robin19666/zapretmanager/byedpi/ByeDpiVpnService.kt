@@ -269,6 +269,7 @@ class ByeDpiVpnService : VpnService() {
             }
             if (settings.remoteVpnEnabled && !remoteStarted) {
                 LogBus.w("VPN", "Remote VPN не запустился — работаю только через byedpi")
+                LogBus.e("VPN", RemoteVpn.diagnostics(this, settings).take(1_500))
             }
             val tunnelPort = when {
                 smartStarted -> SmartProxy.PORT

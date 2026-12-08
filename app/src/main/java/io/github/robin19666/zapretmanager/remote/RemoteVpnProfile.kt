@@ -38,6 +38,13 @@ data class RemoteVpnProfile(
 ) {
     val summary: String get() = "$protocol · $server:$port"
 
+    /**
+     * sing-box 1.14 не умеет XHTTP/KCP-транспорты Xray. Если такой профиль
+     * попадёт в outbounds, sing-box не запустится целиком — поэтому фильтруем.
+     */
+    val supportedBySingBox: Boolean
+        get() = transport.lowercase() !in setOf("xhttp", "splithttp", "kcp", "mkcp")
+
     fun toJson(): JSONObject = JSONObject().apply {
         put("id", id)
         put("name", name)

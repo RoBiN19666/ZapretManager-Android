@@ -78,6 +78,7 @@ private fun screenDepth(route: String, section: String?): Int = when (route) {
     "strategies" -> 10
     "autotune" -> 11
     "telegram" -> 20
+    "vpn" -> 25
     "settings" -> 30 + if (section != null) 1 else 0
     "diagnostics", "lists", "sitecheck", "network", "hosts" -> 31
     else -> 30
@@ -85,12 +86,13 @@ private fun screenDepth(route: String, section: String?): Int = when (route) {
 
 /** Вкладки нижнего меню: подписи берутся из ресурсов, чтобы их можно было переводить. */
 @Composable
-private fun rememberDestinations(): List<ZmDestination> = listOf(
-    ZmDestination("dash", stringResource(R.string.tab_overview), NavGlyph.HOME),
-    ZmDestination("strategies", stringResource(R.string.tab_strategies), NavGlyph.SLIDERS),
-    ZmDestination("telegram", stringResource(R.string.tab_proxy), NavGlyph.PLANE),
-    ZmDestination("settings", stringResource(R.string.tab_more), NavGlyph.GEAR),
-)
+private fun rememberDestinations(showVpn: Boolean): List<ZmDestination> = buildList {
+    add(ZmDestination("dash", stringResource(R.string.tab_overview), NavGlyph.HOME))
+    add(ZmDestination("strategies", stringResource(R.string.tab_strategies), NavGlyph.SLIDERS))
+    if (showVpn) add(ZmDestination("vpn", stringResource(R.string.tab_vpn), NavGlyph.SHIELD))
+    add(ZmDestination("telegram", stringResource(R.string.tab_proxy), NavGlyph.PLANE))
+    add(ZmDestination("settings", stringResource(R.string.tab_more), NavGlyph.GEAR))
+}
 
 @Composable
 fun ZmApp(vm: ZmViewModel) {
@@ -182,7 +184,7 @@ fun ZmApp(vm: ZmViewModel) {
     }
 
     val newYear = LocalNewYear.current
-    val destinations = rememberDestinations()
+    val destinations = rememberDestinations(settings.showVpnInBottomBar)
     val statusInset = WindowInsets.statusBars
         .asPaddingValues()
         .calculateTopPadding()

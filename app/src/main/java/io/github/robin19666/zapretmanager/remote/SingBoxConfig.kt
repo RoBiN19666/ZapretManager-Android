@@ -34,7 +34,8 @@ object SingBoxConfig {
         settings: AppSettings,
         profiles: List<RemoteVpnProfile>,
     ): String? {
-        if (profiles.isEmpty()) return null
+        val usable = profiles.filter { it.supportedBySingBox }
+        if (usable.isEmpty()) return null
         val groups = if (settings.remoteVpnAuto && !settings.remoteVpnAllTraffic) {
             routeGroups(context, settings)
         } else {
@@ -50,7 +51,7 @@ object SingBoxConfig {
                 .put("version", "5"),
         )
         val remoteTags = ArrayList<String>()
-        profiles.forEach { profile ->
+        usable.forEach { profile ->
             val tag = "remote-${profile.id}"
             remoteTags += tag
             outbounds.put(outbound(profile, tag, settings))
@@ -66,7 +67,7 @@ object SingBoxConfig {
         } else {
             val active = settings.remoteVpnActiveId
                 .takeIf { id -> remoteTags.any { it == "remote-$id" } }
-                ?: profiles.first().id
+                ?: usable.first().id
             JSONObject()
                 .put("type", "selector")
                 .put("tag", "proxy")
@@ -134,10 +135,11 @@ object SingBoxConfig {
         settings: AppSettings,
         profiles: List<RemoteVpnProfile>,
     ): String? {
-        if (profiles.isEmpty()) return null
+        val usable = profiles.filter { it.supportedBySingBox }
+        if (usable.isEmpty()) return null
         val outbounds = JSONArray()
         val remoteTags = ArrayList<String>()
-        profiles.forEach { profile ->
+        usable.forEach { profile ->
             val tag = "remote-${profile.id}"
             remoteTags += tag
             outbounds.put(outbound(profile, tag, settings))
@@ -153,7 +155,7 @@ object SingBoxConfig {
         } else {
             val active = settings.remoteVpnActiveId
                 .takeIf { id -> remoteTags.any { it == "remote-$id" } }
-                ?: profiles.first().id
+                ?: usable.first().id
             JSONObject()
                 .put("type", "selector")
                 .put("tag", "proxy")

@@ -114,6 +114,37 @@ class RemoteVpnTest {
     }
 
     @Test
+    fun skipsXhttpProfileThatBreaksWholeSingBoxConfig() {
+        val xhttp = RemoteVpnProfile(
+            id = "xhttp",
+            name = "XHTTP",
+            protocol = "vless",
+            server = "example.com",
+            port = 443,
+            uuid = "123e4567-e89b-12d3-a456-426614174000",
+            tls = true,
+            transport = "xhttp",
+        )
+        val good = xhttp.copy(id = "good", name = "TCP", transport = "tcp")
+        val settings = AppSettings(remoteVpnEnabled = true, remoteVpnServices = "YouTube")
+        val config = SingBoxConfig.build(context, settings, listOf(xhttp, good))
+        assertNotNull(config)
+        assertTrue(config!!.contains("remote-good"))
+        assertTrue(!config.contains("remote-xhttp"))
+        assertEquals(null, SingBoxConfig.build(context, settings, listOf(xhttp)))
+    }
+
+    @Test
+    fun pingResultsRoundTrip() {
+        val encoded = io.github.robin19666.zapretmanager.remote.RemoteVpnPingStore.encode(
+            mapOf("a" to 42L, "b" to -1L),
+        )
+        val decoded = io.github.robin19666.zapretmanager.remote.RemoteVpnPingStore.decode(encoded)
+        assertEquals(42L, decoded["a"])
+        assertEquals(-1L, decoded["b"])
+    }
+
+    @Test
     fun parsesSubscriptionHeaders() {
         val traffic = io.github.robin19666.zapretmanager.remote.RemoteVpnSubscriptionHeaders.traffic(
             "upload=100; download=200; total=1000; expire=1700000000",

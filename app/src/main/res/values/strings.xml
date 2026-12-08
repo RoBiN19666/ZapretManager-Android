@@ -556,4 +556,11 @@
     <string name="vpn_make_active">Сделать активным</string>
     <string name="vpn_per_connection">На каждое соединение (экспериментально)</string>
     <string name="vpn_per_connection_sub">TCP-роутер сначала пробует byedpi; если транспорт молчит — переключает это соединение на VPN</string>
+    <string name="vpn_diagnose">Диагностика VPN</string>
+    <string name="vpn_bottom_bar">Показывать VPN в нижнем меню</string>
+    <string name="vpn_bottom_bar_sub">Отдельная вкладка «VPN» вместо входа через «Ещё»</string>
+    <string name="tab_vpn">VPN</string>
+    <string name="vpn_collapse">Свернуть профили</string>
+    <string name="vpn_unsupported">транспорт не поддерживается sing-box</string>
+    <string name="vpn_expand">Развернуть профили</string>
 </resources>
