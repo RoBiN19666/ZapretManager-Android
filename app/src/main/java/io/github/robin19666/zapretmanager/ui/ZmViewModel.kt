@@ -154,6 +154,23 @@ class ZmViewModel(application: Application) : AndroidViewModel(application) {
         if (Settings.current().remoteVpnEnabled) restartIfRunning()
     }
 
+    fun setRemoteAuto(enabled: Boolean) {
+        Settings.update { it.copy(remoteVpnAuto = enabled) }
+        if (Settings.current().remoteVpnEnabled) restartIfRunning()
+    }
+
+    fun renameRemoteProfile(id: String, name: String) {
+        val trimmed = name.trim().take(60)
+        if (trimmed.isEmpty()) return
+        val current = Settings.current()
+        val profile = RemoteVpnStore.profiles(current.remoteVpnProfiles)
+            .firstOrNull { it.id == id } ?: return
+        Settings.update {
+            it.copy(remoteVpnProfiles = RemoteVpnStore.merge(it.remoteVpnProfiles, profile.copy(name = trimmed)))
+        }
+        if (Settings.current().remoteVpnEnabled) restartIfRunning()
+    }
+
     fun setRemoteAllowInsecure(enabled: Boolean) {
         Settings.update { it.copy(remoteVpnAllowInsecure = enabled) }
         if (Settings.current().remoteVpnEnabled) restartIfRunning()

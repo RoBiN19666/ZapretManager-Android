@@ -16,6 +16,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -24,6 +27,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -44,6 +48,7 @@ import io.github.robin19666.zapretmanager.R
 import io.github.robin19666.zapretmanager.byedpi.PerDomain
 import io.github.robin19666.zapretmanager.core.Ports
 import io.github.robin19666.zapretmanager.remote.RemoteVpn
+import io.github.robin19666.zapretmanager.remote.RemoteVpnPing
 import io.github.robin19666.zapretmanager.remote.RemoteVpnProfile
 import io.github.robin19666.zapretmanager.remote.RemoteVpnStore
 import io.github.robin19666.zapretmanager.remote.SingBoxConfig
@@ -85,21 +90,33 @@ fun RemoteVpnScreen(vm: ZmViewModel, onBack: () -> Unit) {
     var link by remember { mutableStateOf("") }
     var subscription by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
+    var renameTarget by remember { mutableStateOf<RemoteVpnProfile?>(null) }
+    var renameText by remember { mutableStateOf("") }
+    var pings by remember { mutableStateOf<Map<String, Long>>(emptyMap()) }
 
-    fun addLink(raw: String) {
+    fun addLinks(raw: String) {
         val text = raw.trim()
         if (text.isEmpty()) return
-        val profile = RemoteVpnProfile.parseLink(text)
-        if (profile == null) {
+        val parsed = RemoteVpnProfile.parseLinks(text)
+        if (parsed.isEmpty()) {
             context.toast(context.getString(R.string.vpn_bad_link))
             return
         }
-        val added = vm.addRemoteLink(text)
-        if (added != null) {
-            context.toast(context.getString(R.string.vpn_profile_added, added.name))
-            link = ""
+        val added = vm.addRemoteProfiles(parsed)
+        if (added == 1) {
+            context.toast(context.getString(R.string.vpn_profile_added, parsed.first().name))
+        } else if (added > 1) {
+            context.toast(context.getString(R.string.vpn_multiple_added, added))
         } else {
-            context.toast(context.getString(R.string.vpn_bad_link))
+            context.toast(context.getString(R.string.vpn_duplicate))
+        }
+        link = ""
+    }
+
+    fun ping(profile: RemoteVpnProfile) {
+        scope.launch {
+            val ms = withContext(Dispatchers.IO) { RemoteVpnPing.tcp(profile) }
+            pings = pings + (profile.id to (ms ?: -1L))
         }
     }
 
@@ -138,7 +155,7 @@ fun RemoteVpnScreen(vm: ZmViewModel, onBack: () -> Unit) {
     val scanLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
         ScanContract(),
     ) { result ->
-        result.contents?.let { addLink(it) }
+        result.contents?.let { addLinks(it) }
     }
 
     val selected = remember(settings.remoteVpnServices) {
@@ -207,9 +224,14 @@ fun RemoteVpnScreen(vm: ZmViewModel, onBack: () -> Unit) {
                     value = link,
                     onValueChange = { link = it },
                     label = { Text(stringResource(R.string.vpn_link)) },
-                    placeholder = { Text("vless://… / trojan://… / ss://…", fontSize = 10.sp) },
-                    minLines = 2,
-                    maxLines = 4,
+                    placeholder = {
+                        Text(
+                            stringResource(R.string.vpn_links_hint),
+                            fontSize = 10.sp,
+                        )
+                    },
+                    minLines = 3,
+                    maxLines = 6,
                     modifier = Modifier.fillMaxWidth(),
                     textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
                     colors = OutlinedTextFieldDefaults.colors(
@@ -223,7 +245,7 @@ fun RemoteVpnScreen(vm: ZmViewModel, onBack: () -> Unit) {
                         stringResource(R.string.vpn_add_action),
                         modifier = Modifier.weight(1f),
                         enabled = link.isNotBlank(),
-                    ) { addLink(link) }
+                    ) { addLinks(link) }
                     GhostButton(
                         stringResource(R.string.vpn_qr),
                         modifier = Modifier.weight(1f),
@@ -287,6 +309,36 @@ fun RemoteVpnScreen(vm: ZmViewModel, onBack: () -> Unit) {
                                     overflow = TextOverflow.Ellipsis,
                                 )
                                 Text(profile.summary, fontSize = 10.sp, color = ZmColors.textSecondary)
+                                pings[profile.id]?.let { ms ->
+                                    Text(
+                                        if (ms < 0) {
+                                            stringResource(R.string.vpn_ping_fail)
+                                        } else {
+                                            stringResource(R.string.vpn_ping_result, ms)
+                                        },
+                                        fontSize = 10.sp,
+                                        color = if (ms < 0) ZmColors.textSecondary else ZmColors.accent,
+                                    )
+                                }
+                            }
+                            IconButton(onClick = { ping(profile) }) {
+                                Icon(
+                                    Icons.Rounded.Speed,
+                                    contentDescription = stringResource(R.string.vpn_ping),
+                                    tint = ZmColors.textSecondary,
+                                )
+                            }
+                            IconButton(
+                                onClick = {
+                                    renameTarget = profile
+                                    renameText = profile.name
+                                },
+                            ) {
+                                Icon(
+                                    Icons.Rounded.Edit,
+                                    contentDescription = stringResource(R.string.vpn_rename),
+                                    tint = ZmColors.textSecondary,
+                                )
                             }
                             IconButton(onClick = { vm.removeRemoteProfile(profile.id) }) {
                                 Icon(
@@ -314,6 +366,13 @@ fun RemoteVpnScreen(vm: ZmViewModel, onBack: () -> Unit) {
                     subtitle = stringResource(R.string.vpn_all_traffic_sub),
                     checked = settings.remoteVpnAllTraffic,
                     onCheckedChange = { vm.setRemoteAllTraffic(it) },
+                )
+                SwitchRow(
+                    title = stringResource(R.string.vpn_auto),
+                    subtitle = stringResource(R.string.vpn_auto_sub),
+                    checked = settings.remoteVpnAuto,
+                    enabled = !settings.remoteVpnAllTraffic,
+                    onCheckedChange = { vm.setRemoteAuto(it) },
                 )
                 if (!settings.remoteVpnAllTraffic) {
                     ChipFlow {
@@ -380,5 +439,35 @@ fun RemoteVpnScreen(vm: ZmViewModel, onBack: () -> Unit) {
                 modifier = Modifier.padding(horizontal = 4.dp),
             )
         }
+    }
+
+    renameTarget?.let { target ->
+        AlertDialog(
+            onDismissRequest = { renameTarget = null },
+            title = { Text(stringResource(R.string.vpn_rename)) },
+            text = {
+                OutlinedTextField(
+                    value = renameText,
+                    onValueChange = { renameText = it.take(60) },
+                    label = { Text(stringResource(R.string.vpn_rename_hint)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        vm.renameRemoteProfile(target.id, renameText)
+                        renameTarget = null
+                    },
+                    enabled = renameText.isNotBlank(),
+                ) { Text(stringResource(R.string.vpn_save)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { renameTarget = null }) {
+                    Text(stringResource(R.string.vpn_cancel))
+                }
+            },
+        )
     }
 }

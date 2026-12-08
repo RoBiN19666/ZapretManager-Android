@@ -106,6 +106,14 @@ data class RemoteVpnProfile(
             }
         }
 
+        /** Несколько ссылок: по одной на строку; пустые и мусорные строки пропускаются. */
+        fun parseLinks(text: String): List<RemoteVpnProfile> = text.lineSequence()
+            .map { it.trim() }
+            .filter { it.contains("://") }
+            .mapNotNull { parseLink(it) }
+            .distinctBy { it.id }
+            .toList()
+
         fun parseSubscription(text: String): List<RemoteVpnProfile> {
             var body = text.trim()
             if (body.isEmpty()) return emptyList()

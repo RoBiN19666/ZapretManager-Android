@@ -12,10 +12,22 @@ import org.json.JSONObject
  * sing-box не создаёт второй VPN: он слушает 127.0.0.1:2080, по умолчанию
  * отправляет трафик в byedpi 127.0.0.1:1080, а выбранные домены — в remote
  * outbound. hev-socks5-tunnel подключается к 2080 вместо 1080.
+ *
+ * В режиме AUTO для каждого сервиса создаётся urltest из byedpi и remote:
+ * если byedpi проходит проверку сервиса — трафик остаётся на нём, если нет —
+ * уходит в VPN. Это не per-connection fallback, а периодическая проверка
+ * доступности, зато без собственного TCP-стека.
  */
 object SingBoxConfig {
     const val LISTEN_PORT = 2080
     const val BYEDPI_PORT = 1080
+    private const val DEFAULT_TEST_URL = "https://www.gstatic.com/generate_204"
+
+    private data class RouteGroup(
+        val id: String,
+        val domains: List<String>,
+        val testUrl: String,
+    )
 
     fun build(
         context: Context,
@@ -23,7 +35,11 @@ object SingBoxConfig {
         profiles: List<RemoteVpnProfile>,
     ): String? {
         if (profiles.isEmpty()) return null
-        val domains = selectedDomains(context, settings)
+        val groups = if (settings.remoteVpnAuto && !settings.remoteVpnAllTraffic) {
+            routeGroups(context, settings)
+        } else {
+            emptyList()
+        }
         val outbounds = JSONArray()
         outbounds.put(
             JSONObject()
@@ -44,6 +60,7 @@ object SingBoxConfig {
                 .put("type", "urltest")
                 .put("tag", "proxy")
                 .put("outbounds", JSONArray(remoteTags))
+                .put("url", DEFAULT_TEST_URL)
                 .put("interval", "3m")
                 .put("tolerance", 50)
         } else {
@@ -58,6 +75,39 @@ object SingBoxConfig {
         }
         outbounds.put(proxy)
 
+        val route = JSONObject()
+            .put("final", if (settings.remoteVpnAllTraffic) "proxy" else "byedpi")
+        val rules = JSONArray()
+        if (groups.isNotEmpty()) {
+            groups.forEach { group ->
+                val tag = "auto-${group.id}"
+                outbounds.put(
+                    JSONObject()
+                        .put("type", "urltest")
+                        .put("tag", tag)
+                        .put("outbounds", JSONArray(listOf("byedpi") + remoteTags))
+                        .put("url", group.testUrl)
+                        .put("interval", "2m")
+                        .put("tolerance", 50),
+                )
+                rules.put(
+                    JSONObject()
+                        .put("domain_suffix", JSONArray(group.domains))
+                        .put("outbound", tag),
+                )
+            }
+        } else if (!settings.remoteVpnAllTraffic) {
+            val domains = selectedDomains(context, settings)
+            if (domains.isNotEmpty()) {
+                rules.put(
+                    JSONObject()
+                        .put("domain_suffix", JSONArray(domains))
+                        .put("outbound", "proxy"),
+                )
+            }
+        }
+        if (rules.length() > 0) route.put("rules", rules)
+
         val root = JSONObject()
             .put("log", JSONObject().put("level", "warn"))
             .put(
@@ -71,38 +121,46 @@ object SingBoxConfig {
                 ),
             )
             .put("outbounds", outbounds)
-        val route = JSONObject()
-            .put("final", if (settings.remoteVpnAllTraffic) "proxy" else "byedpi")
-        if (!settings.remoteVpnAllTraffic && domains.isNotEmpty()) {
-            route.put(
-                "rules",
-                JSONArray().put(
-                    JSONObject()
-                        .put("domain_suffix", JSONArray(domains))
-                        .put("outbound", "proxy"),
-                ),
-            )
-        }
-        root.put("route", route)
+            .put("route", route)
         return root.toString(2)
     }
 
-    fun selectedDomains(context: Context, settings: AppSettings): List<String> {
-        val result = LinkedHashSet<String>()
+    fun selectedDomains(context: Context, settings: AppSettings): List<String> =
+        routeGroups(context, settings).flatMap { it.domains }.distinct()
+
+    private fun routeGroups(context: Context, settings: AppSettings): List<RouteGroup> {
+        val used = LinkedHashSet<String>()
+        val groups = ArrayList<RouteGroup>()
         settings.remoteVpnServices.split(',', ';', ' ')
             .map { it.trim() }
             .filter { it.isNotEmpty() }
             .forEach { id ->
-                PerDomain.domainSuffixes(context, id)
+                val domains = PerDomain.domainSuffixes(context, id)
                     .map { normalize(it) }
-                    .filter { it.isNotEmpty() }
-                    .forEach { result += it }
+                    .filter { it.isNotEmpty() && used.add(it) }
+                if (domains.isNotEmpty()) {
+                    groups += RouteGroup(safeId(id), domains, testUrl(id))
+                }
             }
-        settings.remoteVpnDomains.split(',', ';', '\n', ' ')
+        val custom = settings.remoteVpnDomains.split(',', ';', '\n', ' ')
             .map { normalize(it) }
-            .filter { it.isNotEmpty() }
-            .forEach { result += it }
-        return result.toList()
+            .filter { it.isNotEmpty() && used.add(it) }
+        if (custom.isNotEmpty()) {
+            groups += RouteGroup("custom", custom, DEFAULT_TEST_URL)
+        }
+        return groups
+    }
+
+    private fun safeId(id: String): String =
+        id.lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-').ifBlank { "custom" }
+
+    private fun testUrl(id: String): String = when (id) {
+        "YouTube" -> "https://www.youtube.com/generate_204"
+        "Discord" -> "https://discord.com/api/v9/gateway"
+        "Instagram", "Social" -> "https://www.instagram.com/robots.txt"
+        "Cloudflare" -> "https://www.cloudflare.com/cdn-cgi/trace"
+        "Telegram" -> "https://web.telegram.org/"
+        else -> DEFAULT_TEST_URL
     }
 
     private fun normalize(raw: String): String = raw.trim().lowercase()

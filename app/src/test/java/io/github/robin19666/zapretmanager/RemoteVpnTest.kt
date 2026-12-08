@@ -99,6 +99,19 @@ class RemoteVpnTest {
     }
 
     @Test
+    fun parsesMultipleLinksAndRenamesProfile() {
+        val a = "vless://123e4567-e89b-12d3-a456-426614174000@a.example:443?security=tls&sni=a.example#A"
+        val b = "trojan://secret@b.example:8443?security=tls#B"
+        val links = RemoteVpnProfile.parseLinks("$a\n\n$b\n")
+        assertEquals(2, links.size)
+        val (json, added) = RemoteVpnStore.addAll("", links)
+        assertEquals(2, added)
+        val renamed = RemoteVpnStore.merge(json, links.first().copy(name = "Мой сервер"))
+        val profile = RemoteVpnStore.profiles(renamed).first { it.id == links.first().id }
+        assertEquals("Мой сервер", profile.name)
+    }
+
+    @Test
     fun configRoutesSelectedServicesToRemoteAndRestToByedpi() {
         val profile = RemoteVpnProfile(
             id = "p1",
@@ -114,6 +127,7 @@ class RemoteVpnTest {
             remoteVpnEnabled = true,
             remoteVpnServices = "YouTube",
             remoteVpnActiveId = "p1",
+            remoteVpnAuto = false,
         )
         val config = SingBoxConfig.build(context, settings, listOf(profile))
         assertNotNull(config)
@@ -124,5 +138,41 @@ class RemoteVpnTest {
         val rule = route.getJSONArray("rules").getJSONObject(0)
         assertEquals("proxy", rule.getString("outbound"))
         assertTrue(rule.getJSONArray("domain_suffix").length() > 0)
+    }
+
+    @Test
+    fun autoUsesUrlTestWithByedpiAndRemotePerService() {
+        val profile = RemoteVpnProfile(
+            id = "p1",
+            name = "Test",
+            protocol = "vless",
+            server = "example.com",
+            port = 443,
+            uuid = "123e4567-e89b-12d3-a456-426614174000",
+            tls = true,
+            sni = "example.com",
+        )
+        val settings = AppSettings(
+            remoteVpnEnabled = true,
+            remoteVpnServices = "YouTube",
+            remoteVpnActiveId = "p1",
+            remoteVpnAuto = true,
+        )
+        val root = JSONObject(SingBoxConfig.build(context, settings, listOf(profile))!!)
+        val outbounds = root.getJSONArray("outbounds")
+        var auto: JSONObject? = null
+        for (i in 0 until outbounds.length()) {
+            val item = outbounds.getJSONObject(i)
+            if (item.optString("tag") == "auto-youtube") auto = item
+        }
+        assertNotNull(auto)
+        assertEquals("urltest", auto?.getString("type"))
+        val tags = (0 until auto!!.getJSONArray("outbounds").length())
+            .map { auto.getJSONArray("outbounds").getString(it) }
+        assertTrue(tags.contains("byedpi"))
+        assertTrue(tags.contains("remote-p1"))
+        assertTrue(auto.getString("url").startsWith("https://"))
+        val rule = root.getJSONObject("route").getJSONArray("rules").getJSONObject(0)
+        assertEquals("auto-youtube", rule.getString("outbound"))
     }
 }

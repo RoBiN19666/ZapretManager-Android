@@ -26,6 +26,8 @@ data class AppSettings(
     val remoteVpnActiveId: String = "",
     val remoteVpnBalance: Boolean = false,
     val remoteVpnAllTraffic: Boolean = false,
+    /** Сначала byedpi; remote — только если проверка byedpi для сервиса не прошла. */
+    val remoteVpnAuto: Boolean = true,
     /** CSV идентификаторов сервисов/списков, которые идут через remote VPN. */
     val remoteVpnServices: String = "YouTube,Discord,Instagram,Cloudflare",
     /** CSV дополнительных доменов для remote VPN. */
@@ -124,6 +126,7 @@ object Settings {
             remoteVpnActiveId = prefs.getString("remoteVpnActiveId", d.remoteVpnActiveId) ?: d.remoteVpnActiveId,
             remoteVpnBalance = prefs.getBoolean("remoteVpnBalance", d.remoteVpnBalance),
             remoteVpnAllTraffic = prefs.getBoolean("remoteVpnAllTraffic", d.remoteVpnAllTraffic),
+            remoteVpnAuto = prefs.getBoolean("remoteVpnAuto", d.remoteVpnAuto),
             remoteVpnServices = prefs.getString("remoteVpnServices", d.remoteVpnServices) ?: d.remoteVpnServices,
             remoteVpnDomains = prefs.getString("remoteVpnDomains", d.remoteVpnDomains) ?: d.remoteVpnDomains,
             remoteVpnAllowInsecure = prefs.getBoolean("remoteVpnAllowInsecure", d.remoteVpnAllowInsecure),
@@ -207,6 +210,7 @@ object Settings {
             .putString("remoteVpnActiveId", s.remoteVpnActiveId)
             .putBoolean("remoteVpnBalance", s.remoteVpnBalance)
             .putBoolean("remoteVpnAllTraffic", s.remoteVpnAllTraffic)
+            .putBoolean("remoteVpnAuto", s.remoteVpnAuto)
             .putString("remoteVpnServices", s.remoteVpnServices)
             .putString("remoteVpnDomains", s.remoteVpnDomains)
             .putBoolean("remoteVpnAllowInsecure", s.remoteVpnAllowInsecure)
