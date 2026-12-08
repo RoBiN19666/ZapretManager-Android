@@ -554,4 +554,6 @@
     <string name="vpn_traffic">Трафик</string>
     <string name="vpn_auto_update">Автообновление — %1$d ч.</string>
     <string name="vpn_make_active">Сделать активным</string>
+    <string name="vpn_per_connection">На каждое соединение (экспериментально)</string>
+    <string name="vpn_per_connection_sub">TCP-роутер сначала пробует byedpi; если транспорт молчит — переключает это соединение на VPN</string>
 </resources>

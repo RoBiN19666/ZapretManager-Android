@@ -34,6 +34,14 @@ object RemoteVpn {
         return start(context, config)
     }
 
+    fun startRemoteOnly(context: Context, settings: AppSettings): Boolean {
+        if (!settings.remoteVpnEnabled) return false
+        val profiles = RemoteVpnStore.profiles(settings.remoteVpnProfiles)
+        if (profiles.isEmpty()) return false
+        val config = SingBoxConfig.buildRemoteOnly(context, settings, profiles) ?: return false
+        return start(context, config)
+    }
+
     fun start(context: Context, configJson: String): Boolean {
         stop()
         val binary = binary(context) ?: run {

@@ -125,6 +125,59 @@ object SingBoxConfig {
         return root.toString(2)
     }
 
+    /**
+     * Конфиг только с remote outbound'ами. Нужен для per-connection роутера:
+     * он сам решает, идти ли в byedpi 1080 или в sing-box 2080.
+     */
+    fun buildRemoteOnly(
+        context: Context,
+        settings: AppSettings,
+        profiles: List<RemoteVpnProfile>,
+    ): String? {
+        if (profiles.isEmpty()) return null
+        val outbounds = JSONArray()
+        val remoteTags = ArrayList<String>()
+        profiles.forEach { profile ->
+            val tag = "remote-${profile.id}"
+            remoteTags += tag
+            outbounds.put(outbound(profile, tag, settings))
+        }
+        val proxy = if (settings.remoteVpnBalance && remoteTags.size > 1) {
+            JSONObject()
+                .put("type", "urltest")
+                .put("tag", "proxy")
+                .put("outbounds", JSONArray(remoteTags))
+                .put("url", DEFAULT_TEST_URL)
+                .put("interval", "3m")
+                .put("tolerance", 50)
+        } else {
+            val active = settings.remoteVpnActiveId
+                .takeIf { id -> remoteTags.any { it == "remote-$id" } }
+                ?: profiles.first().id
+            JSONObject()
+                .put("type", "selector")
+                .put("tag", "proxy")
+                .put("outbounds", JSONArray(remoteTags))
+                .put("default", "remote-$active")
+        }
+        outbounds.put(proxy)
+        return JSONObject()
+            .put("log", JSONObject().put("level", "warn"))
+            .put(
+                "inbounds",
+                JSONArray().put(
+                    JSONObject()
+                        .put("type", "socks")
+                        .put("tag", "in")
+                        .put("listen", "127.0.0.1")
+                        .put("listen_port", LISTEN_PORT),
+                ),
+            )
+            .put("outbounds", outbounds)
+            .put("route", JSONObject().put("final", "proxy"))
+            .toString(2)
+    }
+
     fun selectedDomains(context: Context, settings: AppSettings): List<String> =
         routeGroups(context, settings).flatMap { it.domains }.distinct()
 

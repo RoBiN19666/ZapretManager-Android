@@ -19,6 +19,7 @@ import io.github.robin19666.zapretmanager.core.Settings
 import io.github.robin19666.zapretmanager.core.SplitMode
 import io.github.robin19666.zapretmanager.remote.RemoteVpn
 import io.github.robin19666.zapretmanager.remote.SingBoxConfig
+import io.github.robin19666.zapretmanager.remote.SmartProxy
 import java.io.FileDescriptor
 import java.net.InetSocketAddress
 import java.net.Socket
@@ -249,15 +250,31 @@ class ByeDpiVpnService : VpnService() {
                 return
             }
 
-            val remoteStarted = if (settings.remoteVpnEnabled) {
-                RemoteVpn.startFromSettings(this, settings)
-            } else {
-                false
+            var remoteStarted = false
+            var smartStarted = false
+            if (settings.remoteVpnEnabled) {
+                if (settings.remoteVpnPerConnection) {
+                    remoteStarted = RemoteVpn.startRemoteOnly(this, settings)
+                    if (remoteStarted) {
+                        smartStarted = SmartProxy.start(this, settings)
+                        if (!smartStarted) {
+                            LogBus.w("VPN", "per-connection роутер не стартовал — возвращаю AUTO")
+                            RemoteVpn.stop()
+                            remoteStarted = RemoteVpn.startFromSettings(this, settings)
+                        }
+                    }
+                } else {
+                    remoteStarted = RemoteVpn.startFromSettings(this, settings)
+                }
             }
             if (settings.remoteVpnEnabled && !remoteStarted) {
                 LogBus.w("VPN", "Remote VPN не запустился — работаю только через byedpi")
             }
-            val tunnelPort = if (remoteStarted) SingBoxConfig.LISTEN_PORT else SOCKS_PORT
+            val tunnelPort = when {
+                smartStarted -> SmartProxy.PORT
+                remoteStarted -> SingBoxConfig.LISTEN_PORT
+                else -> SOCKS_PORT
+            }
             val yaml = buildString {
                 appendLine("tunnel:")
                 appendLine("  mtu: 8500")
@@ -284,6 +301,10 @@ class ByeDpiVpnService : VpnService() {
                 Thread.sleep(1500)
                 if (!Native.isByedpiRunning()) {
                     if (!stopping) fail("byedpi завершился: ${Native.lastError()}")
+                    break
+                }
+                if (smartStarted && !SmartProxy.isRunning()) {
+                    if (!stopping) fail("per-connection роутер завершился")
                     break
                 }
                 if (remoteStarted && !RemoteVpn.isRunning()) {
@@ -393,6 +414,7 @@ class ByeDpiVpnService : VpnService() {
     private fun cleanup() {
         // Остановка штатная (пользователь или ошибка): восстанавливать нечего.
         EngineMemory.setDpiWanted(this, false)
+        runCatching { SmartProxy.stop() }
         runCatching { RemoteVpn.stop() }
         runCatching { Native.stopTunnel() }
         runCatching { Native.stopByedpi() }

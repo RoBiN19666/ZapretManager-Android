@@ -509,6 +509,13 @@ fun RemoteVpnScreen(vm: ZmViewModel, onBack: () -> Unit) {
                     enabled = !settings.remoteVpnAllTraffic,
                     onCheckedChange = { vm.setRemoteAuto(it) },
                 )
+                SwitchRow(
+                    title = stringResource(R.string.vpn_per_connection),
+                    subtitle = stringResource(R.string.vpn_per_connection_sub),
+                    checked = settings.remoteVpnPerConnection,
+                    enabled = !settings.remoteVpnAllTraffic,
+                    onCheckedChange = { vm.setRemotePerConnection(it) },
+                )
                 if (!settings.remoteVpnAllTraffic) {
                     ChipFlow {
                         (PerDomain.services.map { it.id to it.title } +

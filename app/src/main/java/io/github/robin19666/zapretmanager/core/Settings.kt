@@ -30,6 +30,8 @@ data class AppSettings(
     val remoteVpnAllTraffic: Boolean = false,
     /** Сначала byedpi; remote — только если проверка byedpi для сервиса не прошла. */
     val remoteVpnAuto: Boolean = true,
+    /** Экспериментально: TCP-роутер пробует byedpi на каждом соединении и откатывается в VPN. */
+    val remoteVpnPerConnection: Boolean = false,
     /** CSV идентификаторов сервисов/списков, которые идут через remote VPN. */
     val remoteVpnServices: String = "YouTube,Discord,Instagram,Cloudflare",
     /** CSV дополнительных доменов для remote VPN. */
@@ -130,6 +132,7 @@ object Settings {
             remoteVpnBalance = prefs.getBoolean("remoteVpnBalance", d.remoteVpnBalance),
             remoteVpnAllTraffic = prefs.getBoolean("remoteVpnAllTraffic", d.remoteVpnAllTraffic),
             remoteVpnAuto = prefs.getBoolean("remoteVpnAuto", d.remoteVpnAuto),
+            remoteVpnPerConnection = prefs.getBoolean("remoteVpnPerConnection", d.remoteVpnPerConnection),
             remoteVpnServices = prefs.getString("remoteVpnServices", d.remoteVpnServices) ?: d.remoteVpnServices,
             remoteVpnDomains = prefs.getString("remoteVpnDomains", d.remoteVpnDomains) ?: d.remoteVpnDomains,
             remoteVpnAllowInsecure = prefs.getBoolean("remoteVpnAllowInsecure", d.remoteVpnAllowInsecure),
@@ -215,6 +218,7 @@ object Settings {
             .putBoolean("remoteVpnBalance", s.remoteVpnBalance)
             .putBoolean("remoteVpnAllTraffic", s.remoteVpnAllTraffic)
             .putBoolean("remoteVpnAuto", s.remoteVpnAuto)
+            .putBoolean("remoteVpnPerConnection", s.remoteVpnPerConnection)
             .putString("remoteVpnServices", s.remoteVpnServices)
             .putString("remoteVpnDomains", s.remoteVpnDomains)
             .putBoolean("remoteVpnAllowInsecure", s.remoteVpnAllowInsecure)

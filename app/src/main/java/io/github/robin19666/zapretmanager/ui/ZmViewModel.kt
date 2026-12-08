@@ -212,6 +212,11 @@ class ZmViewModel(application: Application) : AndroidViewModel(application) {
         if (Settings.current().remoteVpnEnabled) restartIfRunning()
     }
 
+    fun setRemotePerConnection(enabled: Boolean) {
+        Settings.update { it.copy(remoteVpnPerConnection = enabled) }
+        if (Settings.current().remoteVpnEnabled) restartIfRunning()
+    }
+
     fun renameRemoteProfile(id: String, name: String) {
         val trimmed = name.trim().take(60)
         if (trimmed.isEmpty()) return

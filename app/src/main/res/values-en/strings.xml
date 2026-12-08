@@ -554,4 +554,6 @@
     <string name="vpn_traffic">Traffic</string>
     <string name="vpn_auto_update">Auto-update — %1$d h</string>
     <string name="vpn_make_active">Make active</string>
+    <string name="vpn_per_connection">Per-connection (experimental)</string>
+    <string name="vpn_per_connection_sub">TCP router tries byedpi first; if the transport stays silent, that connection is retried through the VPN</string>
 </resources>

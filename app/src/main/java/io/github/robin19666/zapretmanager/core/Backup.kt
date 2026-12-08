@@ -248,6 +248,7 @@ object Backup {
         put("remoteVpnBalance", s.remoteVpnBalance)
         put("remoteVpnAllTraffic", s.remoteVpnAllTraffic)
         put("remoteVpnAuto", s.remoteVpnAuto)
+        put("remoteVpnPerConnection", s.remoteVpnPerConnection)
         put("remoteVpnServices", s.remoteVpnServices)
         put("remoteVpnDomains", s.remoteVpnDomains)
         put("remoteVpnAllowInsecure", s.remoteVpnAllowInsecure)
@@ -307,6 +308,7 @@ object Backup {
             remoteVpnBalance = bool("remoteVpnBalance", fallback.remoteVpnBalance),
             remoteVpnAllTraffic = bool("remoteVpnAllTraffic", fallback.remoteVpnAllTraffic),
             remoteVpnAuto = bool("remoteVpnAuto", fallback.remoteVpnAuto),
+            remoteVpnPerConnection = bool("remoteVpnPerConnection", fallback.remoteVpnPerConnection),
             remoteVpnServices = str("remoteVpnServices", fallback.remoteVpnServices),
             remoteVpnDomains = str("remoteVpnDomains", fallback.remoteVpnDomains),
             remoteVpnAllowInsecure = bool("remoteVpnAllowInsecure", fallback.remoteVpnAllowInsecure),
