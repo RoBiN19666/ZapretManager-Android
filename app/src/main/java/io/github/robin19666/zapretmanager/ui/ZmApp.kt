@@ -276,7 +276,7 @@ fun ZmApp(vm: ZmViewModel) {
                     onOpenHosts = { current = "hosts" },
                 )
                 "diagnostics" -> DiagnosticsScreen(vm) { current = "settings" }
-                "lists" -> SiteListsScreen { current = "settings" }
+                "lists" -> SiteListsScreen(vm) { current = "settings" }
                 "sitecheck" -> SiteCheckScreen { current = "settings" }
                 "network" -> NetworkProfilesScreen(vm) { current = "settings" }
                 "hosts" -> HostsScreen(vm) { current = "settings" }

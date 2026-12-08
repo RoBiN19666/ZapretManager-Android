@@ -239,6 +239,7 @@ object Backup {
         put("customArgs", s.customArgs)
         put("perDomainEnabled", s.perDomainEnabled)
         put("perDomainConfigs", s.perDomainConfigs)
+        put("perDomainExtraLists", s.perDomainExtraLists)
         put("autoRotateStrategies", s.autoRotateStrategies)
         put("autostartDpi", s.autostartDpi)
         put("autostartTg", s.autostartTg)
@@ -287,6 +288,7 @@ object Backup {
             customArgs = str("customArgs", fallback.customArgs),
             perDomainEnabled = bool("perDomainEnabled", fallback.perDomainEnabled),
             perDomainConfigs = str("perDomainConfigs", fallback.perDomainConfigs),
+            perDomainExtraLists = str("perDomainExtraLists", fallback.perDomainExtraLists),
             autoRotateStrategies = bool("autoRotateStrategies", fallback.autoRotateStrategies),
             autostartDpi = bool("autostartDpi", fallback.autostartDpi),
             autostartTg = bool("autostartTg", fallback.autostartTg),

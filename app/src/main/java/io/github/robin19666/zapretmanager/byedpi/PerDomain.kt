@@ -25,6 +25,8 @@ object PerDomain {
         val id: String,
         val title: String,
         val defaultDomains: List<String>,
+        /** Файлы SiteLists, из которых берутся домены. */
+        val listIds: List<String> = emptyList(),
     )
 
     val services: List<Service> = listOf(
@@ -35,6 +37,7 @@ object PerDomain {
                 "youtube.com", "youtu.be", "googlevideo.com", "ytimg.com",
                 "youtube-nocookie.com", "ggpht.com", "googleusercontent.com",
             ),
+            listIds = listOf("youtube", "googlevideo"),
         ),
         Service(
             id = "Discord",
@@ -42,6 +45,7 @@ object PerDomain {
             defaultDomains = listOf(
                 "discord.com", "discord.gg", "discordapp.com", "discordapp.net",
             ),
+            listIds = listOf("discord"),
         ),
         Service(
             id = "Instagram",
@@ -54,8 +58,44 @@ object PerDomain {
             id = "Cloudflare",
             title = "Cloudflare",
             defaultDomains = listOf("cloudflare.com", "cloudflare-dns.com"),
+            listIds = listOf("cloudflare"),
         ),
     )
+
+    /** Списки, которые можно дополнительно включить в обход. */
+    data class ExtraList(
+        val id: String,
+        val title: String,
+        val listId: String,
+        val defaultDomains: List<String> = emptyList(),
+    )
+
+    val extraLists: List<ExtraList> = listOf(
+        ExtraList(
+            id = "Telegram",
+            title = "Telegram",
+            listId = "telegram",
+            defaultDomains = listOf("telegram.org", "t.me", "telegram.me", "web.telegram.org"),
+        ),
+        ExtraList(
+            id = "Social",
+            title = "Соцсети",
+            listId = "social",
+            defaultDomains = listOf("facebook.com", "fbcdn.net", "x.com", "twitter.com", "tiktok.com"),
+        ),
+        ExtraList(id = "Türkiye", title = "Türkiye", listId = "türkiye"),
+        // General — самый широкий, поэтому он последний перед fallback.
+        ExtraList(id = "General", title = "Общий список", listId = "general"),
+    )
+
+    /** Режим дополнительного списка: выключен, общая стратегия или своя команда. */
+    data class ExtraConfig(val mode: String, val args: String = "") {
+        companion object {
+            const val OFF = "off"
+            const val GLOBAL = "global"
+            const val CUSTOM = "custom"
+        }
+    }
 
     data class Group(val service: String, val args: String, val file: File)
 
@@ -90,6 +130,53 @@ object PerDomain {
         return configFor(settings.perDomainConfigs, key)
     }
 
+    fun extraConfigFor(json: String, networkKey: String): Map<String, ExtraConfig> {
+        if (json.isBlank() || networkKey.isBlank()) return emptyMap()
+        val root = runCatching { JSONObject(json) }.getOrNull() ?: return emptyMap()
+        val node = root.optJSONObject(networkKey) ?: return emptyMap()
+        val result = LinkedHashMap<String, ExtraConfig>()
+        extraLists.forEach { list ->
+            val item = node.optJSONObject(list.id) ?: return@forEach
+            val mode = item.optString("mode").ifBlank { ExtraConfig.OFF }
+            if (mode == ExtraConfig.OFF) return@forEach
+            result[list.id] = ExtraConfig(mode, item.optString("args"))
+        }
+        return result
+    }
+
+    fun saveExtraForNetwork(
+        json: String,
+        networkKey: String,
+        config: Map<String, ExtraConfig>,
+    ): String {
+        if (networkKey.isBlank()) return json
+        val root = runCatching { JSONObject(json) }.getOrNull() ?: JSONObject()
+        val node = JSONObject()
+        extraLists.forEach { list ->
+            val item = config[list.id] ?: return@forEach
+            if (item.mode == ExtraConfig.OFF) return@forEach
+            node.put(
+                list.id,
+                JSONObject()
+                    .put("mode", item.mode)
+                    .put("args", item.args.trim()),
+            )
+        }
+        if (node.length() == 0) root.remove(networkKey) else root.put(networkKey, node)
+        return root.toString()
+    }
+
+    fun currentExtraConfig(
+        context: Context,
+        settings: AppSettings = AppSettings(),
+    ): Map<String, ExtraConfig> {
+        val key = NetworkInfo.current(context).matchKey
+        return extraConfigFor(settings.perDomainExtraLists, key)
+    }
+
+    private fun globalArgs(context: Context, settings: AppSettings): String =
+        settings.customArgs.trim().ifBlank { Strategies.resolve(context, settings.strategyId).args }
+
     /**
      * Лучшая прошедшая стратегия для каждого сервиса из теста стратегий и/или
      * автоподбора. Если сервис ни разу не прошёл — группы для него не будет,
@@ -123,38 +210,66 @@ object PerDomain {
         return result
     }
 
-    private fun domainsFor(context: Context, service: Service): List<String> {
-        val fromUpstream = when (service.id) {
-            "YouTube" -> SiteLists.load(context, "youtube") + SiteLists.load(context, "googlevideo")
-            "Discord" -> SiteLists.load(context, "discord")
-            "Cloudflare" -> SiteLists.load(context, "cloudflare")
-            else -> emptyList()
-        }
-        return (fromUpstream + service.defaultDomains)
+    private fun domainsFor(
+        context: Context,
+        listIds: List<String>,
+        defaults: List<String>,
+    ): List<String> {
+        val fromUpstream = listIds.flatMap { SiteLists.load(context, it) }
+        return (fromUpstream + defaults)
             .map { it.trim().lowercase() }
             .filter { it.isNotBlank() && it.length <= 253 }
             .distinct()
     }
 
-    /** Готовит host-файлы и возвращает непустые группы для текущей сети. */
+    /**
+     * Готовит host-файлы и возвращает непустые группы для текущей сети:
+     * сначала четыре сервисные, затем дополнительные списки, затем fallback.
+     */
     fun groups(context: Context, settings: AppSettings): List<Group> {
         if (!settings.perDomainEnabled) return emptyList()
         val config = currentConfig(context, settings)
-        if (config.isEmpty()) return emptyList()
-        return services.mapNotNull { service ->
+        val serviceGroups = services.mapNotNull { service ->
             val args = config[service.id]?.trim().orEmpty()
             if (args.isEmpty()) return@mapNotNull null
-            val domains = domainsFor(context, service)
-            if (domains.isEmpty()) return@mapNotNull null
-            val file = File(dir(context), "${service.id.lowercase()}.hosts")
-            val written = runCatching {
-                file.writeText(domains.joinToString("\n"))
-            }.onFailure {
-                LogBus.w("Стратегии", "Не удалось записать домены ${service.id}: ${it.message}")
-            }.isSuccess
-            if (!written) return@mapNotNull null
-            Group(service.id, args, file)
+            writeGroup(context, service.id, service.listIds, service.defaultDomains, args)
         }
+        return serviceGroups + extraGroups(context, settings)
+    }
+
+    private fun extraGroups(context: Context, settings: AppSettings): List<Group> {
+        val config = currentExtraConfig(context, settings)
+        if (config.isEmpty()) return emptyList()
+        val global = globalArgs(context, settings)
+        return extraLists.mapNotNull { list ->
+            val item = config[list.id] ?: return@mapNotNull null
+            val args = when (item.mode) {
+                ExtraConfig.GLOBAL -> global
+                ExtraConfig.CUSTOM -> item.args.trim()
+                else -> return@mapNotNull null
+            }
+            if (args.isEmpty()) return@mapNotNull null
+            writeGroup(context, "extra-${list.id}", listOf(list.listId), list.defaultDomains, args)
+        }
+    }
+
+    private fun writeGroup(
+        context: Context,
+        name: String,
+        listIds: List<String>,
+        defaults: List<String>,
+        args: String,
+    ): Group? {
+        val domains = domainsFor(context, listIds, defaults)
+        if (domains.isEmpty()) return null
+        val file = File(dir(context), "${name.lowercase()}.hosts")
+        val written = runCatching {
+            file.writeText(domains.joinToString("\n"))
+        }.onFailure {
+            LogBus.w("Стратегии", "Не удалось записать домены $name: ${it.message}")
+        }.isSuccess
+        if (!written) return null
+        return Group(name, args, file)
     }
 
     /**

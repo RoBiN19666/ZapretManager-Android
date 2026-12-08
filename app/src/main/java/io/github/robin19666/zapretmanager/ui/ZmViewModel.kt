@@ -80,6 +80,35 @@ class ZmViewModel(application: Application) : AndroidViewModel(application) {
         Settings.update { it.copy(autoRotateStrategies = enabled) }
     }
 
+    /**
+     * Включает дополнительный список в per-domain обход для текущей сети.
+     * [mode] — off/global/custom, [args] — аргументы для custom.
+     */
+    fun setExtraListMode(listId: String, mode: String, args: String = "") {
+        val key = NetworkInfo.current(getApplication()).matchKey
+        val current = PerDomain.extraConfigFor(
+            Settings.current().perDomainExtraLists,
+            key,
+        ).toMutableMap()
+        if (mode == PerDomain.ExtraConfig.OFF) {
+            current.remove(listId)
+        } else {
+            current[listId] = PerDomain.ExtraConfig(mode, args)
+        }
+        val json = PerDomain.saveExtraForNetwork(
+            Settings.current().perDomainExtraLists,
+            key,
+            current,
+        )
+        Settings.update {
+            it.copy(
+                perDomainEnabled = if (mode == PerDomain.ExtraConfig.OFF) it.perDomainEnabled else true,
+                perDomainExtraLists = json,
+            )
+        }
+        restartIfRunning()
+    }
+
     /** Новые аргументы применяются перезапуском туннеля, а не полным выключением. */
     private fun restartIfRunning() {
         // ERROR тоже перезапускаем: иначе выбор стратегии после падения движка

@@ -40,6 +40,22 @@ class PerDomainTest {
     }
 
     @Test
+    fun extraListsPerNetworkSurviveJsonRoundTrip() {
+        val json = PerDomain.saveExtraForNetwork(
+            json = "",
+            networkKey = "wifi:Home",
+            config = mapOf(
+                "Telegram" to PerDomain.ExtraConfig(PerDomain.ExtraConfig.GLOBAL),
+                "General" to PerDomain.ExtraConfig(PerDomain.ExtraConfig.CUSTOM, "-s1"),
+            ),
+        )
+        val config = PerDomain.extraConfigFor(json, "wifi:Home")
+        assertEquals(PerDomain.ExtraConfig.GLOBAL, config["Telegram"]?.mode)
+        assertEquals("-s1", config["General"]?.args)
+        assertTrue(PerDomain.extraConfigFor(json, "mobile:MTS").isEmpty())
+    }
+
+    @Test
     fun perNetworkConfigSurvivesJsonRoundTrip() {
         val json = PerDomain.saveForNetwork(
             json = "",

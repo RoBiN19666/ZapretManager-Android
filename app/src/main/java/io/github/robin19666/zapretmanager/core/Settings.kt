@@ -15,6 +15,8 @@ data class AppSettings(
     val perDomainEnabled: Boolean = false,
     /** JSON: сеть → сервис → аргументы byedpi. Хранится отдельно для каждого Wi-Fi/оператора. */
     val perDomainConfigs: String = "",
+    /** JSON: сеть → дополнительный список (telegram/social/general/türkiye) → режим и аргументы. */
+    val perDomainExtraLists: String = "",
     /** При двух сбоях сторожа пробовать следующую стратегию из результатов теста. */
     val autoRotateStrategies: Boolean = true,
     val autostartDpi: Boolean = false,
@@ -103,6 +105,7 @@ object Settings {
             customArgs = prefs.getString("customArgs", d.customArgs) ?: d.customArgs,
             perDomainEnabled = prefs.getBoolean("perDomainEnabled", d.perDomainEnabled),
             perDomainConfigs = prefs.getString("perDomainConfigs", d.perDomainConfigs) ?: d.perDomainConfigs,
+            perDomainExtraLists = prefs.getString("perDomainExtraLists", d.perDomainExtraLists) ?: d.perDomainExtraLists,
             autoRotateStrategies = prefs.getBoolean("autoRotateStrategies", d.autoRotateStrategies),
             autostartDpi = prefs.getBoolean("autostartDpi", d.autostartDpi),
             autostartTg = prefs.getBoolean("autostartTg", d.autostartTg),
@@ -162,6 +165,7 @@ object Settings {
             .putString("customArgs", s.customArgs)
             .putBoolean("perDomainEnabled", s.perDomainEnabled)
             .putString("perDomainConfigs", s.perDomainConfigs)
+            .putString("perDomainExtraLists", s.perDomainExtraLists)
             .putBoolean("vpnIpv6", s.vpnIpv6)
             .putString("vpnDns", s.vpnDns)
             .putString("splitMode", s.splitMode.name)
