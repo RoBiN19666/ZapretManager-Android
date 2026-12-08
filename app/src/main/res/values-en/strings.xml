@@ -110,6 +110,17 @@
     <string name="strat_results_interrupted">The last run did not finish — showing saved results.</string>
     <string name="strat_result_args">Strategy “%1$s” is gone — its arguments were applied</string>
     <string name="strat_result_missing">Strategy “%1$s” is no longer available</string>
+    <string name="strat_smart_title">Different strategies per service</string>
+    <string name="strat_smart_hint">YouTube, Discord, Instagram and Cloudflare can use different byedpi arguments. Run the strategy test first — the configuration is built from passed checks and saved for this network.</string>
+    <string name="strat_smart_enable">Enable per-service mode</string>
+    <string name="strat_smart_enable_sub">One strategy remains the fallback for all other traffic</string>
+    <string name="strat_smart_build">Build from results</string>
+    <string name="strat_smart_saved">Services configured: %1$d</string>
+    <string name="strat_smart_failed">No passed checks — run the strategy test first</string>
+    <string name="strat_smart_active">Active for this network:</string>
+    <string name="strat_smart_empty">No configuration for this network yet.</string>
+    <string name="strat_rotate_title">Switch strategy on failure</string>
+    <string name="strat_rotate_sub">If the watchdog fails twice, try the next strategy from the test results.</string>
     <string name="run_applied">Applied: %1$s</string>
     <string name="run_clear">Clear</string>
     <string name="run_saved_at">Saved %1$s</string>

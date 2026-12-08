@@ -3,6 +3,7 @@ package io.github.robin19666.zapretmanager.byedpi
 import android.content.Context
 import io.github.robin19666.zapretmanager.core.LogBus
 import io.github.robin19666.zapretmanager.core.NetworkSnapshot
+import io.github.robin19666.zapretmanager.core.SiteCheck
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -224,7 +225,8 @@ object RunHistory {
                         .put("passed", result.passed)
                         .put("total", result.total)
                         .put("ms", result.averageMs)
-                        .put("note", result.note),
+                        .put("note", result.note)
+                        .put("checks", checksJson(result.checks)),
                 )
             }
         })
@@ -244,7 +246,8 @@ object RunHistory {
                         .put("passed", result.passed)
                         .put("total", result.total)
                         .put("ms", result.averageMs)
-                        .put("note", result.note),
+                        .put("note", result.note)
+                        .put("checks", checksJson(result.checks)),
                 )
             }
         })
@@ -288,6 +291,7 @@ object RunHistory {
                 total = item.optInt("total").coerceAtLeast(0),
                 averageMs = item.optLong("ms").coerceAtLeast(0L),
                 note = item.optString("note"),
+                checks = parseChecks(item.optJSONArray("checks")),
             )
         }
         if (results.isEmpty()) return null
@@ -314,6 +318,7 @@ object RunHistory {
                 total = item.optInt("total").coerceAtLeast(0),
                 averageMs = item.optLong("ms").coerceAtLeast(0L),
                 note = item.optString("note"),
+                checks = parseChecks(item.optJSONArray("checks")),
             )
         }
         if (results.isEmpty()) return null
@@ -327,6 +332,37 @@ object RunHistory {
             results = results,
             complete = json.optBoolean("complete", true),
         )
+    }
+
+    private fun checksJson(checks: List<SiteCheck>): JSONArray = JSONArray().apply {
+        checks.forEach { check ->
+            put(
+                JSONObject()
+                    .put("name", check.name)
+                    .put("host", check.host)
+                    .put("ok", check.ok)
+                    .put("ms", check.millis)
+                    .put("detail", check.detail),
+            )
+        }
+    }
+
+    private fun parseChecks(array: JSONArray?): List<SiteCheck> {
+        if (array == null) return emptyList()
+        val checks = ArrayList<SiteCheck>()
+        for (index in 0 until array.length()) {
+            val item = array.optJSONObject(index) ?: continue
+            val name = item.optString("name").trim()
+            if (name.isEmpty()) continue
+            checks += SiteCheck(
+                name = name,
+                host = item.optString("host"),
+                ok = item.optBoolean("ok"),
+                millis = item.optLong("ms").coerceAtLeast(0L),
+                detail = item.optString("detail"),
+            )
+        }
+        return checks
     }
 
     /** Разбор массива результатов: битые записи пропускаются, всего не больше [MAX_RESULTS]. */

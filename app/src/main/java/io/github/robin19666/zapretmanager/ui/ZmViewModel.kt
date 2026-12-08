@@ -2,11 +2,15 @@ package io.github.robin19666.zapretmanager.ui
 
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
+import io.github.robin19666.zapretmanager.byedpi.Autotuner
 import io.github.robin19666.zapretmanager.byedpi.DpiEngine
+import io.github.robin19666.zapretmanager.byedpi.PerDomain
 import io.github.robin19666.zapretmanager.byedpi.Strategies
 import io.github.robin19666.zapretmanager.byedpi.Strategy
+import io.github.robin19666.zapretmanager.byedpi.StrategyTester
 import io.github.robin19666.zapretmanager.core.EnginePhase
 import io.github.robin19666.zapretmanager.core.LogBus
+import io.github.robin19666.zapretmanager.core.NetworkInfo
 import io.github.robin19666.zapretmanager.core.Settings
 import io.github.robin19666.zapretmanager.core.UpdateManager
 import io.github.robin19666.zapretmanager.tgproxy.TgProxyController
@@ -43,6 +47,37 @@ class ZmViewModel(application: Application) : AndroidViewModel(application) {
     fun setCustomArgs(args: String) {
         Settings.update { it.copy(customArgs = args) }
         restartIfRunning()
+    }
+
+    /** Включает/выключает разные стратегии по сервисам для текущей сети. */
+    fun setPerDomainEnabled(enabled: Boolean) {
+        Settings.update { it.copy(perDomainEnabled = enabled) }
+        restartIfRunning()
+    }
+
+    /**
+     * Собирает per-domain конфигурацию из последних результатов теста/автоподбора
+     * и запоминает её для текущей сети. Возвращает карту «сервис → аргументы».
+     */
+    fun applyPerDomainConfig(): Map<String, String>? {
+        val config = PerDomain.bestConfig(
+            test = StrategyTester.state.value.results,
+            auto = Autotuner.state.value.results,
+        )
+        if (config.isEmpty()) return null
+        val key = NetworkInfo.current(getApplication()).matchKey
+        val json = PerDomain.saveForNetwork(
+            json = Settings.current().perDomainConfigs,
+            networkKey = key,
+            config = config,
+        )
+        Settings.update { it.copy(perDomainEnabled = true, perDomainConfigs = json) }
+        restartIfRunning()
+        return config
+    }
+
+    fun setAutoRotateStrategies(enabled: Boolean) {
+        Settings.update { it.copy(autoRotateStrategies = enabled) }
     }
 
     /** Новые аргументы применяются перезапуском туннеля, а не полным выключением. */

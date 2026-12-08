@@ -11,6 +11,12 @@ enum class SplitMode { ALL, EXCLUDE, INCLUDE }
 data class AppSettings(
     val strategyId: String = "general",
     val customArgs: String = "",
+    /** Разные byedpi-группы для YouTube/Discord/Instagram/Cloudflare. */
+    val perDomainEnabled: Boolean = false,
+    /** JSON: сеть → сервис → аргументы byedpi. Хранится отдельно для каждого Wi-Fi/оператора. */
+    val perDomainConfigs: String = "",
+    /** При двух сбоях сторожа пробовать следующую стратегию из результатов теста. */
+    val autoRotateStrategies: Boolean = true,
     val autostartDpi: Boolean = false,
     val autostartTg: Boolean = false,
     val vpnIpv6: Boolean = false,
@@ -95,6 +101,9 @@ object Settings {
         return AppSettings(
             strategyId = prefs.getString("strategyId", d.strategyId) ?: d.strategyId,
             customArgs = prefs.getString("customArgs", d.customArgs) ?: d.customArgs,
+            perDomainEnabled = prefs.getBoolean("perDomainEnabled", d.perDomainEnabled),
+            perDomainConfigs = prefs.getString("perDomainConfigs", d.perDomainConfigs) ?: d.perDomainConfigs,
+            autoRotateStrategies = prefs.getBoolean("autoRotateStrategies", d.autoRotateStrategies),
             autostartDpi = prefs.getBoolean("autostartDpi", d.autostartDpi),
             autostartTg = prefs.getBoolean("autostartTg", d.autostartTg),
             vpnIpv6 = prefs.getBoolean("vpnIpv6", d.vpnIpv6),
@@ -151,6 +160,8 @@ object Settings {
             // Движковые ключи — синхронно, их читают :native и :tg.
             .putString("strategyId", s.strategyId)
             .putString("customArgs", s.customArgs)
+            .putBoolean("perDomainEnabled", s.perDomainEnabled)
+            .putString("perDomainConfigs", s.perDomainConfigs)
             .putBoolean("vpnIpv6", s.vpnIpv6)
             .putString("vpnDns", s.vpnDns)
             .putString("splitMode", s.splitMode.name)
@@ -166,6 +177,7 @@ object Settings {
         prefs.edit()
             // Интерфейсные и «основной процесс» ключи — асинхронно.
             .putBoolean("autostartDpi", s.autostartDpi)
+            .putBoolean("autoRotateStrategies", s.autoRotateStrategies)
             .putBoolean("autostartTg", s.autostartTg)
             .putString("themeMode", s.themeMode)
             .putBoolean("themeDark", s.themeMode == "dark")

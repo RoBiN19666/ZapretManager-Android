@@ -110,6 +110,17 @@
     <string name="strat_results_interrupted">Прошлый прогон не завершился — показаны сохранённые результаты.</string>
     <string name="strat_result_args">Стратегия «%1$s» пропала — применены её аргументы</string>
     <string name="strat_result_missing">Стратегия «%1$s» больше недоступна</string>
+    <string name="strat_smart_title">Разные стратегии по сервисам</string>
+    <string name="strat_smart_hint">YouTube, Discord, Instagram и Cloudflare могут работать на разных аргументах byedpi. Сначала выполните тест стратегий — конфигурация соберётся по прошедшим проверкам и запомнится для этой сети.</string>
+    <string name="strat_smart_enable">Включить режим по сервисам</string>
+    <string name="strat_smart_enable_sub">Одна стратегия остаётся запасной для остального трафика</string>
+    <string name="strat_smart_build">Собрать из результатов</string>
+    <string name="strat_smart_saved">Собрано сервисов: %1$d</string>
+    <string name="strat_smart_failed">Нет прошедших проверок — сначала выполните тест стратегий</string>
+    <string name="strat_smart_active">Активно для этой сети:</string>
+    <string name="strat_smart_empty">Пока нет готовой конфигурации для этой сети.</string>
+    <string name="strat_rotate_title">Менять стратегию при сбое</string>
+    <string name="strat_rotate_sub">Если сторож дважды не смог подключиться, попробовать следующую стратегию из результатов теста.</string>
     <string name="run_applied">Применено: %1$s</string>
     <string name="run_clear">Очистить</string>
     <string name="run_saved_at">Сохранено %1$s</string>

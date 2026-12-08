@@ -8,6 +8,7 @@ import io.github.robin19666.zapretmanager.core.NetworkInfo
 import io.github.robin19666.zapretmanager.core.NetworkProfiles
 import io.github.robin19666.zapretmanager.core.NetworkSnapshot
 import io.github.robin19666.zapretmanager.core.Settings
+import io.github.robin19666.zapretmanager.core.SiteCheck
 import io.github.robin19666.zapretmanager.core.TuningGuard
 import io.github.robin19666.zapretmanager.core.TuningJournal
 import io.github.robin19666.zapretmanager.core.ZmScope
@@ -28,6 +29,8 @@ data class AutoResult(
     val total: Int,
     val averageMs: Long,
     val note: String = "",
+    /** Детали по сервисам: нужны, чтобы собрать разные стратегии по доменам. */
+    val checks: List<SiteCheck> = emptyList(),
 ) {
     val score: Float get() = if (total == 0) 0f else passed.toFloat() / total
     val summary: String get() = "$passed/$total" + if (averageMs > 0) " · ${averageMs} мс" else ""
@@ -404,6 +407,7 @@ object Autotuner {
             // Все непройденные проверки, а не только первая.
             note = checks.filterNot { it.ok }
                 .joinToString("; ") { "${it.name}: ${it.detail}" },
+            checks = checks,
         )
     }
 
@@ -454,6 +458,28 @@ object Autotuner {
         AutoCandidate("mod-http+split", "-Mh -s1"),
         AutoCandidate("oob-char", "-e a -o1 -a1"),
         AutoCandidate("multi-split", "-s1 -s3 -s5+s"),
+        // Позиции у самого SNI и более «злые» варианты — то, что чаще нужно
+        // против современного stateful DPI.
+        AutoCandidate("split SNI", "-s0+sm"),
+        AutoCandidate("split SNI 1", "-s1+sm"),
+        AutoCandidate("split SNI 5", "-s5+sm"),
+        AutoCandidate("split 1:3:2+sm", "-s1:3:2+sm"),
+        AutoCandidate("split 5:8:2+sm", "-s5:8:2+sm"),
+        AutoCandidate("disorder 1+sm", "-d1+sm"),
+        AutoCandidate("disorder 3:5:3+sm", "-d3:5:3+sm"),
+        AutoCandidate("oob 1+s", "-o1+s -a1"),
+        AutoCandidate("disoob 1+s", "-q1+s -a1"),
+        AutoCandidate("fake 43", "-f-43 -n www.google.com -Qr -a1"),
+        AutoCandidate("fake 1 orig", "-f-1 -n www.google.com -Qo -a1"),
+        AutoCandidate("fake rand 100", "-f-1 -n www.google.com -Qr -Qm=100 -a1"),
+        AutoCandidate("fake 204 TTL 4", "-f-204 -n www.google.com -Qr -t4 -a1"),
+        AutoCandidate("fake 204 TTL 12", "-f-204 -n www.google.com -Qr -t12 -a1"),
+        AutoCandidate("fake offset", "-f-1 -n www.google.com -Qr -O1 -a1"),
+        AutoCandidate("mod-http disorder", "-Md -d1"),
+        AutoCandidate("mod-http tlsrec", "-Mr -r1+s"),
+        AutoCandidate("tlsminor 3", "-m3 -s1"),
+        AutoCandidate("tlsminor 4", "-m4 -s1"),
+        AutoCandidate("oob char 0", "-e 0 -o1 -a1"),
     )
 
     /** Комбинации: не дублируем то, что уже есть в базе. */
@@ -470,10 +496,19 @@ object Autotuner {
         }
 
     internal fun modifiers(base: AutoResult): List<AutoCandidate> = listOf(
+        "ttl 4" to "-t4",
+        "ttl 6" to "-t6",
         "ttl 8" to "-t8",
+        "ttl 12" to "-t12",
         "md5sig" to "-S",
-        "auto torst" to "-A torst",
+        "auto torst" to "-A t,r,s,c",
         "split 2+s" to "-s2+s",
+        "tlsminor 3" to "-m3",
+        "tlsminor 4" to "-m4",
+        "fake offset" to "-O1",
+        "mod-http h" to "-Mh",
+        "mod-http d" to "-Md",
+        "oob char 0" to "-e 0",
     ).filterNot { (_, args) -> containsFragment(base.candidate.args, args) }
         .map { (label, args) ->
             AutoCandidate("${base.candidate.label} + $label", "${base.candidate.args} $args".trim())

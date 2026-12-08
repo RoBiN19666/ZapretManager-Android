@@ -3,6 +3,7 @@ package io.github.robin19666.zapretmanager.core
 import android.content.Context
 import io.github.robin19666.zapretmanager.byedpi.ByeDpiVpnService
 import io.github.robin19666.zapretmanager.byedpi.DpiEngine
+import io.github.robin19666.zapretmanager.byedpi.StrategyRotation
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -54,6 +55,9 @@ object Watchdog {
                     if (failures < 2) continue
                     LogBus.w("Сторож", "Туннель не отвечает — перезапускаю ускорение соединения")
                     failures = 0
+                    // Перед перезапуском пробуем следующую стратегию из истории
+                    // теста: TSPU меняется, та же команда может уже не работать.
+                    StrategyRotation.next(app)
                     // stopAndWait() дожидается завершения процесса :native;
                     // без этого startNow() терялся в умирающем сервисе.
                     if (DpiEngine.stopAndWait()) DpiEngine.startNow()

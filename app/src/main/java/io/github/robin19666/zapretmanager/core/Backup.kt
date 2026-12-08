@@ -237,6 +237,9 @@ object Backup {
         put("format", FORMAT_VERSION)
         put("strategyId", s.strategyId)
         put("customArgs", s.customArgs)
+        put("perDomainEnabled", s.perDomainEnabled)
+        put("perDomainConfigs", s.perDomainConfigs)
+        put("autoRotateStrategies", s.autoRotateStrategies)
         put("autostartDpi", s.autostartDpi)
         put("autostartTg", s.autostartTg)
         put("autostartOnLaunch", s.autostartOnLaunch)
@@ -282,6 +285,9 @@ object Backup {
         return AppSettings(
             strategyId = str("strategyId", fallback.strategyId),
             customArgs = str("customArgs", fallback.customArgs),
+            perDomainEnabled = bool("perDomainEnabled", fallback.perDomainEnabled),
+            perDomainConfigs = str("perDomainConfigs", fallback.perDomainConfigs),
+            autoRotateStrategies = bool("autoRotateStrategies", fallback.autoRotateStrategies),
             autostartDpi = bool("autostartDpi", fallback.autostartDpi),
             autostartTg = bool("autostartTg", fallback.autostartTg),
             vpnIpv6 = bool("vpnIpv6", fallback.vpnIpv6),

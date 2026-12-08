@@ -241,7 +241,13 @@ object Strategies {
      */
     fun tokens(context: Context, strategyId: String, customArgs: String): List<String> {
         val raw = customArgs.trim().ifBlank { resolve(context, strategyId).args }
-        val parsed = raw.replace("{sni}", FAKE_SNI)
+        return tokensOf(raw)
+    }
+
+    /** Токены из готовой строки аргументов — для per-domain групп. */
+    fun tokensOf(rawArgs: String): List<String> {
+        val parsed = rawArgs.trim()
+            .replace("{sni}", FAKE_SNI)
             .split(Regex("\\s+"))
             .filter { it.isNotBlank() }
         val filtered = filterTokens(parsed)

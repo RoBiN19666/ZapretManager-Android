@@ -47,8 +47,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import io.github.robin19666.zapretmanager.R
+import io.github.robin19666.zapretmanager.byedpi.Autotuner
 import io.github.robin19666.zapretmanager.byedpi.CustomPreset
 import io.github.robin19666.zapretmanager.byedpi.CustomPresets
+import io.github.robin19666.zapretmanager.byedpi.PerDomain
 import io.github.robin19666.zapretmanager.byedpi.Strategies
 import io.github.robin19666.zapretmanager.byedpi.Strategy
 import io.github.robin19666.zapretmanager.byedpi.StrategyApply
@@ -65,6 +67,7 @@ import io.github.robin19666.zapretmanager.ui.LocalTopBarInset
 import io.github.robin19666.zapretmanager.ui.PrimaryButton
 import io.github.robin19666.zapretmanager.ui.RunResultRow
 import io.github.robin19666.zapretmanager.ui.SectionTitle
+import io.github.robin19666.zapretmanager.ui.SwitchRow
 import io.github.robin19666.zapretmanager.ui.ZmCard
 import io.github.robin19666.zapretmanager.ui.ZmProgressBar
 import io.github.robin19666.zapretmanager.ui.ZmViewModel
@@ -92,6 +95,7 @@ fun StrategiesScreen(
     var query by rememberSaveable { mutableStateOf("") }
     var customArgs by rememberSaveable(settings.customArgs) { mutableStateOf(settings.customArgs) }
     val testState by StrategyTester.state.collectAsState()
+    val autoState by Autotuner.state.collectAsState()
     val tuningActive by TuningGuard.active.collectAsState()
 
     // Результаты сортируются так же, как выбирается «лучшая»: больше сервисов,
@@ -115,6 +119,13 @@ fun StrategiesScreen(
         strategies.groupingBy { Strategies.originLabel(it.origin) }.eachCount()
     }
     val hasCustom = remember(strategies) { strategies.any { it.origin == "custom" } }
+    val perDomainConfig = remember(settings.perDomainEnabled, settings.perDomainConfigs, testState.networkKey) {
+        PerDomain.currentConfig(context, settings)
+    }
+    val canBuildPerDomain = remember(testState.results, autoState.results) {
+        testState.results.any { result -> result.checks.any { it.ok } } ||
+            autoState.results.any { result -> result.checks.any { it.ok } }
+    }
 
     var showImport by remember { mutableStateOf(false) }
     var importText by rememberSaveable { mutableStateOf("") }
@@ -257,6 +268,71 @@ fun StrategiesScreen(
                         modifier = Modifier.padding(top = 6.dp),
                     )
                 }
+            }
+        }
+
+        item {
+            ZmCard {
+                SectionTitle(stringResource(R.string.strat_smart_title))
+                Text(
+                    stringResource(R.string.strat_smart_hint),
+                    fontSize = 11.sp,
+                    color = ZmColors.textSecondary,
+                )
+                SwitchRow(
+                    title = stringResource(R.string.strat_smart_enable),
+                    subtitle = stringResource(R.string.strat_smart_enable_sub),
+                    checked = settings.perDomainEnabled,
+                    onCheckedChange = { vm.setPerDomainEnabled(it) },
+                )
+                Spacer(Modifier.height(6.dp))
+                GhostButton(
+                    text = stringResource(R.string.strat_smart_build),
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = canBuildPerDomain && !testState.running && !tuningActive,
+                ) {
+                    val config = vm.applyPerDomainConfig()
+                    context.toast(
+                        if (config == null) {
+                            context.getString(R.string.strat_smart_failed)
+                        } else {
+                            context.getString(R.string.strat_smart_saved, config.size)
+                        },
+                    )
+                }
+                if (perDomainConfig.isNotEmpty()) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        stringResource(R.string.strat_smart_active),
+                        fontSize = 11.sp,
+                        color = ZmColors.textSecondary,
+                    )
+                    PerDomain.services.forEach { service ->
+                        val args = perDomainConfig[service.id] ?: return@forEach
+                        Text(
+                            "${service.title}: $args",
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 9.sp,
+                            color = ZmColors.accent,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                } else {
+                    Text(
+                        stringResource(R.string.strat_smart_empty),
+                        fontSize = 10.sp,
+                        color = ZmColors.textSecondary,
+                        modifier = Modifier.padding(top = 6.dp),
+                    )
+                }
+                Spacer(Modifier.height(6.dp))
+                SwitchRow(
+                    title = stringResource(R.string.strat_rotate_title),
+                    subtitle = stringResource(R.string.strat_rotate_sub),
+                    checked = settings.autoRotateStrategies,
+                    onCheckedChange = { vm.setAutoRotateStrategies(it) },
+                )
             }
         }
 

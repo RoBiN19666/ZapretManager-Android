@@ -206,8 +206,14 @@ class ByeDpiVpnService : VpnService() {
                 return
             }
             val strategy = Strategies.resolve(this, settings.strategyId)
-            val tokens = Strategies.tokens(this, settings.strategyId, settings.customArgs) +
+            val globalTokens = Strategies.tokens(this, settings.strategyId, settings.customArgs) +
                 io.github.robin19666.zapretmanager.core.Hosts.args(this)
+            val perDomainTokens = if (settings.perDomainEnabled) {
+                PerDomain.tokens(this, settings)
+            } else {
+                null
+            }
+            val tokens = perDomainTokens ?: globalTokens
             val argv = ArrayList<String>()
             argv += "ciadpi"
             argv += tokens
@@ -218,7 +224,12 @@ class ByeDpiVpnService : VpnService() {
             argv += SOCKS_HOST
             argv += "--port"
             argv += SOCKS_PORT.toString()
-            LogBus.i("Ускорение", "Стратегия: ${strategy.title} → ${argv.joinToString(" ")}")
+            val mode = if (perDomainTokens != null) {
+                "разные стратегии по сервисам"
+            } else {
+                strategy.title
+            }
+            LogBus.i("Ускорение", "Стратегия: $mode → ${argv.joinToString(" ")}")
 
             val descriptor = establishTunnel(settings) ?: run {
                 fail("Android не выдал VPN-разрешение")
