@@ -196,6 +196,9 @@ class ByeDpiVpnService : VpnService() {
     }
 
     private fun runEngine() {
+        // Процесс :native живёт отдельно от UI: его копия настроек могла устареть
+        // (например, если сервис не был убит между применениями стратегий).
+        Settings.reload(this)
         val settings = Settings.current()
         try {
             if (!Native.ensureLoaded()) {

@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import io.github.robin19666.zapretmanager.byedpi.DpiEngine
 import io.github.robin19666.zapretmanager.byedpi.Strategies
 import io.github.robin19666.zapretmanager.byedpi.Strategy
+import io.github.robin19666.zapretmanager.core.EnginePhase
 import io.github.robin19666.zapretmanager.core.LogBus
 import io.github.robin19666.zapretmanager.core.Settings
 import io.github.robin19666.zapretmanager.core.UpdateManager
@@ -46,7 +47,9 @@ class ZmViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Новые аргументы применяются перезапуском туннеля, а не полным выключением. */
     private fun restartIfRunning() {
-        if (dpi.value.running || dpi.value.busy) {
+        // ERROR тоже перезапускаем: иначе выбор стратегии после падения движка
+        // выглядит применённым, но туннель остаётся выключенным.
+        if (dpi.value.phase != EnginePhase.STOPPED) {
             DpiEngine.restart()
         }
     }

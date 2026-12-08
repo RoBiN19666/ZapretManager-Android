@@ -106,7 +106,9 @@ internal fun RunResultRow(
                 note,
                 fontSize = 10.sp,
                 color = ZmColors.textSecondary,
-                maxLines = 2,
+                // Проверок три, и при нескольких сбоях нужно видеть все причины,
+                // а не только первую.
+                maxLines = 4,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(top = 2.dp),
             )

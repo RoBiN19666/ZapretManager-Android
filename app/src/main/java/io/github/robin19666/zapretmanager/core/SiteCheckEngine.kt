@@ -140,7 +140,9 @@ object SiteCheckEngine {
                 connection.requestMethod = "GET"
                 connection.setRequestProperty("User-Agent", "ZapretManager-Android")
                 try {
-                    connection.responseCode in 200..499
+                    // 4xx — это не «сайт открылся»: так выглядит и заглушка
+                    // провайдера, и блокировка на стороне DPI.
+                    connection.responseCode in 200..399
                 } finally {
                     connection.disconnect()
                 }

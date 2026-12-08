@@ -96,6 +96,8 @@ object StrategyTester {
     private var originalStrategyId: String = "general"
     private var originalCustomArgs: String = ""
     private var runSnapshot: NetworkSnapshot = NetworkSnapshot.NONE
+    /** Движок был включён до теста — после прогона возвращаем его в работу. */
+    private var restoreEngine: Boolean = false
 
     /**
      * Поднимает результаты последнего прогона для текущей сети. Вызывается при
@@ -144,6 +146,7 @@ object StrategyTester {
         val settings = Settings.current()
         originalStrategyId = settings.strategyId
         originalCustomArgs = settings.customArgs
+        restoreEngine = DpiEngine.state.value.running || DpiEngine.state.value.busy
         runSnapshot = NetworkInfo.current(context)
         // Страховка на случай, если процесс убьют посреди перебора: значения
         // вернёт TuningJournal при следующем запуске приложения.
@@ -192,7 +195,9 @@ object StrategyTester {
             }
             else -> return StrategyApply.MISSING
         }
-        if (DpiEngine.state.value.running || DpiEngine.state.value.busy) DpiEngine.restart()
+        // После ошибки движок тоже нужно поднять: иначе выбор стратегии
+        // выглядит применённым, но туннель остаётся выключенным.
+        if (DpiEngine.state.value.phase != EnginePhase.STOPPED) DpiEngine.restart()
         LogBus.i("Тест", "Применено из результатов прогона: «${result.title}» (${result.summary})")
         return mode
     }
@@ -259,9 +264,9 @@ object StrategyTester {
         }
 
         try {
-            // Перед тестом обязательно останавливаем текущий движок.
-            DpiEngine.stop()
-            awaitPhase(12_000) { it == EnginePhase.STOPPED || it == EnginePhase.ERROR }
+            // Перед тестом обязательно останавливаем текущий движок. stopAndWait()
+            // ждёт завершения процесса :native, иначе первый же старт потеряется.
+            if (DpiEngine.state.value.phase != EnginePhase.STOPPED) DpiEngine.stopAndWait()
 
             strategies.forEachIndexed { index, strategy ->
                 if (cancelled.get()) return@forEachIndexed
@@ -286,9 +291,7 @@ object StrategyTester {
                         note = note,
                     )
                     publish()
-                    DpiEngine.stop()
-                    awaitPhase(10_000) { it == EnginePhase.STOPPED || it == EnginePhase.ERROR }
-                    delay(600)
+                    stopEngine()
                     return@forEachIndexed
                 }
 
@@ -304,9 +307,7 @@ object StrategyTester {
                         note = "SOCKS-порт byedpi не открылся",
                     )
                     publish()
-                    DpiEngine.stop()
-                    awaitPhase(10_000) { it == EnginePhase.STOPPED || it == EnginePhase.ERROR }
-                    delay(600)
+                    stopEngine()
                     return@forEachIndexed
                 }
 
@@ -321,25 +322,37 @@ object StrategyTester {
                     passed = passed,
                     total = checks.size,
                     averageMs = average,
-                    note = checks.firstOrNull { !it.ok }?.let { "${it.name}: ${it.detail}" }.orEmpty(),
+                    // Показываем все непройденные проверки, а не только первую:
+                    // иначе при двух проблемах пользователь видел одну и делал
+                    // неверный вывод о причине.
+                    note = checks.filterNot { it.ok }
+                        .joinToString("; ") { "${it.name}: ${it.detail}" },
                     checks = checks,
                 )
                 LogBus.i("Тест", "«${strategy.title}»: $passed/${checks.size}, ${average} мс")
                 publish()
 
-                DpiEngine.stop()
-                awaitPhase(10_000) { it == EnginePhase.STOPPED || it == EnginePhase.ERROR }
-                delay(600)
+                stopEngine()
             }
         } catch (t: Throwable) {
             LogBus.e("Тест", "Ошибка теста стратегий: ${t.message}")
             _state.value = _state.value.copy(message = "Ошибка: ${t.message}")
         } finally {
-            DpiEngine.stop()
             // Тест — временная операция: возвращаем стратегию и аргументы,
             // которые были у пользователя до его запуска.
             Settings.update {
                 it.copy(strategyId = originalStrategyId, customArgs = originalCustomArgs)
+            }
+            // Не оставляем пользователя без интернета: если движок был включён
+            // до прогона, поднимаем его снова уже с исходными настройками.
+            // stopAndWait() нужен и при STOPPED: отмена/ошибка могли выставить
+            // состояние раньше, чем процесс :native действительно завершился.
+            if (restoreEngine || DpiEngine.state.value.phase != EnginePhase.STOPPED) {
+                val stopped = DpiEngine.stopAndWait()
+                if (stopped && restoreEngine) {
+                    LogBus.i("Тест", "Возвращаю ускорение с исходной стратегией")
+                    DpiEngine.startNow()
+                }
             }
             TuningJournal.clear(context)
             TuningGuard.release()
@@ -363,6 +376,11 @@ object StrategyTester {
                 message = if (cancelled.get()) "Тест отменён" else "Тест завершён",
             )
         }
+    }
+
+    /** Останавливает движок и гарантирует, что процесс :native успел завершиться. */
+    private suspend fun stopEngine() {
+        if (DpiEngine.state.value.phase != EnginePhase.STOPPED) DpiEngine.stopAndWait()
     }
 
     private suspend fun awaitPhase(timeoutMs: Long, predicate: (EnginePhase) -> Boolean): Boolean {

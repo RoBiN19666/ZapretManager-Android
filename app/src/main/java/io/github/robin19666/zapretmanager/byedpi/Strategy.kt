@@ -165,6 +165,19 @@ object Strategies {
 
     fun byId(context: Context, id: String): Strategy? =
         all(context).firstOrNull { it.id == id }
+            // Именованная конфигурация с аргументами, совпадающими со встроенной,
+            // отбрасывается дедупликацией в all(). Но её id всё равно должен
+            // находиться: иначе выбор в «Моих конфигурациях» молча падал бы на
+            // базовую стратегию.
+            ?: CustomPresets.all(context).firstOrNull { it.id == id }?.let { preset ->
+                Strategy(
+                    id = preset.id,
+                    title = preset.name,
+                    args = preset.args,
+                    origin = "custom",
+                    note = preset.args,
+                )
+            }
 
     fun resolve(context: Context, id: String): Strategy =
         byId(context, id) ?: all(context).firstOrNull() ?: builtin.first()

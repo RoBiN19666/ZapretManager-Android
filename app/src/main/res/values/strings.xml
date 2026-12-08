@@ -54,7 +54,7 @@
     <string name="strat_vpn_retry">Разрешите VPN и повторите тест</string>
     <string name="strat_title">Стратегии ускорения</string>
     <string name="strat_test_title">Тест стратегий</string>
-    <string name="strat_test_hint">Каждая стратегия проверяется на живом туннеле: YouTube, Discord, Telegram, Cloudflare</string>
+    <string name="strat_test_hint">Каждая стратегия проверяется на живом туннеле: YouTube, Discord, Cloudflare</string>
     <string name="strat_network_now">Сеть: %1$s · у каждой сети свои результаты</string>
     <string name="strat_progress">%1$d из %2$d: %3$s</string>
     <string name="strat_stop">Остановить</string>
@@ -70,6 +70,9 @@
     <string name="strat_own_cleared">Свой список очищен</string>
     <string name="strat_search">Поиск</string>
     <string name="strat_custom_args">Свои аргументы</string>
+    <string name="strat_tab_results">Результаты (%1$d)</string>
+    <string name="strat_tab_strategies">Стратегии (%1$d)</string>
+    <string name="strat_close">Закрыть</string>
     <string name="strat_apply">Применить</string>
     <string name="strat_args_off">Свои аргументы отключены</string>
     <string name="strat_args_applied">Аргументы применены</string>
@@ -80,6 +83,7 @@
     <string name="strat_remembered">Запомнено для «%1$s»</string>
     <string name="strat_no_network">Сеть не определена</string>
     <string name="strat_my_configs">Мои конфигурации (%1$d)</string>
+    <string name="strat_my_configs_short">Мои конфигурации</string>
     <string name="strat_presets_empty">Пока пусто. Введите аргументы выше и нажмите «Сохранить как конфигурацию…» — конфигурация получит имя, её можно будет применить или удалить.</string>
     <string name="strat_applied_preset">Применено: %1$s</string>
     <string name="strat_deleted_preset">Удалено: %1$s</string>
@@ -399,6 +403,8 @@
     <string name="np_fallback_key">запасной профиль</string>
     <string name="np_edit">Изменить</string>
     <string name="np_pick_strategy">Выберите стратегию для этого профиля</string>
+    <string name="np_current_strategy">Текущая стратегия профиля</string>
+    <string name="np_custom_active">Сейчас в профиле свои аргументы: %1$s. Выбор стратегии заменит их.</string>
     <string name="np_fallback">Запасной</string>
     <string name="np_delete">Удалить</string>
     <string name="np_cancel">Отмена</string>

@@ -119,6 +119,10 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: write
+    outputs:
+      # Именно выпущенная версия, а не version.txt: при ручном запуске с
+      # -f version=… файл в репозитории может быть старше.
+      version: ${{ steps.vars.outputs.version }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -257,24 +261,43 @@ jobs:
 
   bump:
     needs: release
-    if: github.ref_type != 'tag'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       contents: write
     steps:
-      - name: Checkout
+      - name: Checkout main
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          ref: main
           fetch-depth: 0
 
       - name: Bump patch version
+        env:
+          RELEASED_VERSION: ${{ needs.release.outputs.version }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           for attempt in 1 2 3; do
             git pull --rebase origin main || true
-            VERSION="$(tr -d '[:space:]' < version.txt)"
+            # База — только что выпущенная версия. Иначе ручной релиз 2.1.0 при
+            # version.txt = 2.0.19 поднимал бы файл до 2.0.20 и следующая сборка
+            # молча откатывала версию назад.
+            VERSION="${RELEASED_VERSION:-}"
+            FILE_VERSION="$(tr -d '[:space:]' < version.txt)"
+            if [ -z "$VERSION" ]; then
+              VERSION="$FILE_VERSION"
+            fi
+            if ! printf '%s' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+              echo "Некорректная версия для bump: $VERSION" >&2
+              exit 1
+            fi
+            # Не откатываем version.txt назад, если тег/ручной ввод старше
+            # текущего файла: берём более новую из двух версий.
+            if [ "$FILE_VERSION" != "$VERSION" ] &&
+              printf '%s' "$FILE_VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+              VERSION="$(printf '%s\n%s\n' "$VERSION" "$FILE_VERSION" | sort -V | tail -n 1)"
+            fi
             IFS=. read -r MAJOR MINOR PATCH <<< "$VERSION"
             NEXT="$MAJOR.$MINOR.$((PATCH + 1))"
             CODE="$(tr -d '[:space:]' < version-code.txt)"

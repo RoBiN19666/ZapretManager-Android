@@ -95,6 +95,8 @@ object Autotuner {
     private var originalArgs: String = ""
     private var originalStrategyId: String = "general"
     private var runSnapshot: NetworkSnapshot = NetworkSnapshot.NONE
+    /** Движок был включён до автоподбора — после прогона возвращаем его в работу. */
+    private var restoreEngine: Boolean = false
 
     /**
      * Поднимает результаты последнего автоподбора для текущей сети, чтобы после
@@ -138,6 +140,7 @@ object Autotuner {
         val current = Settings.current()
         originalArgs = current.customArgs
         originalStrategyId = current.strategyId
+        restoreEngine = DpiEngine.state.value.running || DpiEngine.state.value.busy
         runSnapshot = NetworkInfo.current(context)
         // Как и в тесте стратегий: если процесс убьют, настройки вернёт журнал.
         TuningJournal.save(context, originalStrategyId, originalArgs)
@@ -183,7 +186,8 @@ object Autotuner {
      */
     fun apply(context: Context, best: AutoResult): String? {
         Settings.update { it.copy(customArgs = best.candidate.args) }
-        if (DpiEngine.state.value.running || DpiEngine.state.value.busy) DpiEngine.restart()
+        // После ошибки туннель тоже поднимаем заново, а не оставляем выключенным.
+        if (DpiEngine.state.value.phase != EnginePhase.STOPPED) DpiEngine.restart()
         LogBus.i("Автоподбор", "Применена команда: ${best.candidate.args} (${best.summary})")
         return NetworkProfiles.rememberTuning(
             context = context,
@@ -217,8 +221,9 @@ object Autotuner {
         val results = ArrayList<AutoResult>()
 
         try {
-            DpiEngine.stop()
-            awaitPhase(12_000) { it == EnginePhase.STOPPED || it == EnginePhase.ERROR }
+            // stopAndWait() дожидается завершения процесса :native: без этого
+            // следующий startNow() попадает в умирающий сервис и теряется.
+            if (DpiEngine.state.value.phase != EnginePhase.STOPPED) DpiEngine.stopAndWait()
 
             scoreStage(context, "Готовые пресеты", presetCandidates(), results)
             scoreStage(context, "Базовые техники", baseCandidates(), results)
@@ -247,8 +252,17 @@ object Autotuner {
             LogBus.e("Автоподбор", "Ошибка: ${t.message}")
             _state.value = _state.value.copy(message = "Ошибка: ${t.message}")
         } finally {
-            DpiEngine.stop()
             restoreOriginal()
+            // Если ускорение было включено до подбора, возвращаем его в работу:
+            // иначе после прогона пользователь остаётся без туннеля. stopAndWait()
+            // нужен и при STOPPED: отмена могла выставить его до смерти процесса.
+            if (restoreEngine || DpiEngine.state.value.phase != EnginePhase.STOPPED) {
+                val stopped = DpiEngine.stopAndWait()
+                if (stopped && restoreEngine) {
+                    LogBus.i("Автоподбор", "Возвращаю ускорение с исходными параметрами")
+                    DpiEngine.startNow()
+                }
+            }
             TuningJournal.clear(context)
             TuningGuard.release()
             val finishedAt = System.currentTimeMillis()
@@ -368,15 +382,11 @@ object Autotuner {
         val started = awaitPhase(35_000) { it == EnginePhase.RUNNING || it == EnginePhase.ERROR }
         if (!started || DpiEngine.state.value.phase != EnginePhase.RUNNING) {
             val note = DpiEngine.state.value.message.ifBlank { "движок не запустился" }
-            DpiEngine.stop()
-            awaitPhase(10_000) { it == EnginePhase.STOPPED || it == EnginePhase.ERROR }
-            delay(600)
+            stopEngine()
             return AutoResult(candidate, 0, 0, 0, note)
         }
         if (!TunnelProbe.awaitOpen(ByeDpiVpnService.SOCKS_PORT, 8_000)) {
-            DpiEngine.stop()
-            awaitPhase(10_000) { it == EnginePhase.STOPPED || it == EnginePhase.ERROR }
-            delay(600)
+            stopEngine()
             return AutoResult(candidate, 0, 0, 0, "SOCKS-порт byedpi не открылся")
         }
         delay(400)
@@ -387,16 +397,21 @@ object Autotuner {
         )
         val passed = checks.count { it.ok }
         val average = checks.filter { it.ok }.map { it.millis }.average().toLong()
-        DpiEngine.stop()
-        awaitPhase(10_000) { it == EnginePhase.STOPPED || it == EnginePhase.ERROR }
-        delay(600)
+        stopEngine()
         return AutoResult(
             candidate = candidate,
             passed = passed,
             total = checks.size,
             averageMs = average,
-            note = checks.firstOrNull { !it.ok }?.let { "${it.name}: ${it.detail}" }.orEmpty(),
+            // Все непройденные проверки, а не только первая.
+            note = checks.filterNot { it.ok }
+                .joinToString("; ") { "${it.name}: ${it.detail}" },
         )
+    }
+
+    /** Останавливает движок и гарантирует, что процесс :native успел завершиться. */
+    private suspend fun stopEngine() {
+        if (DpiEngine.state.value.phase != EnginePhase.STOPPED) DpiEngine.stopAndWait()
     }
 
     private suspend fun awaitPhase(timeoutMs: Long, predicate: (EnginePhase) -> Boolean): Boolean {

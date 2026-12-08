@@ -3,6 +3,7 @@ package io.github.robin19666.zapretmanager.ui.screens
 import android.Manifest
 import android.os.Build
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -16,8 +17,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -25,6 +30,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,6 +39,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -259,9 +266,16 @@ fun NetworkProfilesScreen(vm: ZmViewModel, onBack: () -> Unit) {
     pickerFor?.let { profile ->
         StrategyPickerDialog(
             title = profile.label,
+            selectedId = profile.strategyId,
+            selectedCustomArgs = profile.customArgs,
             onDismiss = { pickerFor = null },
             onPick = { strategyId ->
-                NetworkProfiles.upsert(context, profile.copy(strategyId = strategyId))
+                // Выбор готовой стратегии должен снимать свои аргументы: иначе
+                // они приоритетнее, и профиль продолжал бы работать на старых args.
+                NetworkProfiles.upsert(
+                    context,
+                    profile.copy(strategyId = strategyId, customArgs = ""),
+                )
                 pickerFor = null
                 refresh()
             },
@@ -285,6 +299,8 @@ fun NetworkProfilesScreen(vm: ZmViewModel, onBack: () -> Unit) {
 @Composable
 private fun StrategyPickerDialog(
     title: String,
+    selectedId: String,
+    selectedCustomArgs: String,
     onDismiss: () -> Unit,
     onPick: (String) -> Unit,
     onMakeFallback: () -> Unit,
@@ -292,11 +308,20 @@ private fun StrategyPickerDialog(
 ) {
     val context = LocalContext.current
     val strategies = remember { Strategies.all(context) }
+    val listState = rememberLazyListState()
+    val selectedIndex = remember(strategies, selectedId) {
+        strategies.indexOfFirst { it.id == selectedId }
+    }
+    // Открыли профиль — сразу показываем строку, которая сейчас выбрана,
+    // а не начало списка из 80 стратегий.
+    LaunchedEffect(selectedId, strategies) {
+        if (selectedIndex >= 0) listState.scrollToItem(selectedIndex)
+    }
     Dialog(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(max = 560.dp)
+                .heightIn(max = 600.dp)
                 .background(ZmColors.surface, MaterialTheme.shapes.large)
                 .padding(16.dp),
         ) {
@@ -305,22 +330,64 @@ private fun StrategyPickerDialog(
             }
             Text(title, style = MaterialTheme.typography.titleMedium)
             Text(stringResource(R.string.np_pick_strategy), fontSize = 11.sp, color = ZmColors.textSecondary)
+            if (selectedCustomArgs.isNotBlank()) {
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    stringResource(R.string.np_custom_active, selectedCustomArgs),
+                    fontSize = 10.sp,
+                    color = ZmColors.warn,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
             Spacer(Modifier.height(8.dp))
-            LazyColumn(Modifier.heightIn(max = 340.dp)) {
-                items(strategies, key = { it.id }) { strategy ->
-                    Column(
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.heightIn(max = 360.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                itemsIndexed(strategies, key = { _, strategy -> strategy.id }) { _, strategy ->
+                    val selected = strategy.id == selectedId
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .background(
+                                if (selected) ZmColors.accent.copy(alpha = 0.10f) else ZmColors.surface,
+                                RoundedCornerShape(12.dp),
+                            )
+                            .border(
+                                1.dp,
+                                if (selected) ZmColors.accent else ZmColors.divider,
+                                RoundedCornerShape(12.dp),
+                            )
                             .clickable { onPick(strategy.id) }
-                            .padding(vertical = 6.dp),
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(strategy.title, fontSize = 13.sp)
-                        Text(
-                            strategy.args,
-                            fontSize = 9.sp,
-                            color = ZmColors.textSecondary,
-                            maxLines = 1,
-                        )
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                strategy.title,
+                                fontSize = 13.sp,
+                                color = if (selected) ZmColors.accent else ZmColors.textPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                strategy.args,
+                                fontSize = 9.sp,
+                                color = ZmColors.textSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        if (selected) {
+                            Spacer(Modifier.width(6.dp))
+                            Icon(
+                                Icons.Rounded.CheckCircle,
+                                contentDescription = stringResource(R.string.np_current_strategy),
+                                tint = ZmColors.accent,
+                            )
+                        }
                     }
                 }
             }

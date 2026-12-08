@@ -234,19 +234,14 @@ fun DashboardScreen(
                     ) {
                         checking = true
                         scope.launch {
-                            val tgRunning = tgPhase == EnginePhase.RUNNING
+                            // Telegram-прокси проверяется отдельно на экране «Прокси»:
+                            // web.telegram.org не показывает, работает ли MTProto.
                             checks = io.github.robin19666.zapretmanager.core.NetCheck.run(
                                 socksPort = if (dpiPhase == EnginePhase.RUNNING) {
                                     io.github.robin19666.zapretmanager.byedpi.ByeDpiVpnService.SOCKS_PORT
                                 } else {
                                     null
                                 },
-                                tgPort = if (tgRunning) {
-                                    tgStatus.port.takeIf { it > 0 } ?: settings.tgPort
-                                } else {
-                                    null
-                                },
-                                tgRouteReady = if (tgRunning) tgStatus.routeReady else null,
                             )
                             checking = false
                         }

@@ -54,7 +54,7 @@
     <string name="strat_vpn_retry">Allow VPN and retry the test</string>
     <string name="strat_title">Acceleration strategies</string>
     <string name="strat_test_title">Strategy test</string>
-    <string name="strat_test_hint">Every strategy is tested on a live tunnel: YouTube, Discord, Telegram, Cloudflare</string>
+    <string name="strat_test_hint">Every strategy is tested on a live tunnel: YouTube, Discord, Cloudflare</string>
     <string name="strat_network_now">Network: %1$s · results are stored per network</string>
     <string name="strat_progress">%1$d of %2$d: %3$s</string>
     <string name="strat_stop">Stop</string>
@@ -70,6 +70,9 @@
     <string name="strat_own_cleared">Own list cleared</string>
     <string name="strat_search">Search</string>
     <string name="strat_custom_args">Custom arguments</string>
+    <string name="strat_tab_results">Results (%1$d)</string>
+    <string name="strat_tab_strategies">Strategies (%1$d)</string>
+    <string name="strat_close">Close</string>
     <string name="strat_apply">Apply</string>
     <string name="strat_args_off">Custom arguments disabled</string>
     <string name="strat_args_applied">Arguments applied</string>
@@ -80,6 +83,7 @@
     <string name="strat_remembered">Saved for “%1$s”</string>
     <string name="strat_no_network">Network not detected</string>
     <string name="strat_my_configs">My configurations (%1$d)</string>
+    <string name="strat_my_configs_short">My configurations</string>
     <string name="strat_presets_empty">Nothing yet. Enter arguments above and tap “Save as configuration…” — the configuration gets a name and can be applied or deleted.</string>
     <string name="strat_applied_preset">Applied: %1$s</string>
     <string name="strat_deleted_preset">Deleted: %1$s</string>
@@ -399,6 +403,8 @@
     <string name="np_fallback_key">fallback profile</string>
     <string name="np_edit">Edit</string>
     <string name="np_pick_strategy">Choose a strategy for this profile</string>
+    <string name="np_current_strategy">Current profile strategy</string>
+    <string name="np_custom_active">This profile currently uses custom arguments: %1$s. Choosing a strategy will replace them.</string>
     <string name="np_fallback">Fallback</string>
     <string name="np_delete">Delete</string>
     <string name="np_cancel">Cancel</string>

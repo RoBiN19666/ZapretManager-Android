@@ -18,6 +18,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * Управление ускорением соединения из UI-процесса: разрешение VPN, запуск сервиса,
@@ -26,11 +28,29 @@ import kotlinx.coroutines.launch
 object DpiEngine {
     private const val LIVENESS_INTERVAL_MS = 10_000L
 
+    /**
+     * Пауза между сообщением STOPPED и новым стартом.
+     *
+     * Сервис `:native` намеренно завершает процесс через ~350 мс после отправки
+     * STOPPED: byedpi нельзя запустить второй раз в том же процессе. Если
+     * стартовать сразу по STOPPED, новый ACTION_START попадает в ещё живой
+     * сервис, `startEngine()` видит старый worker и молча ничего не делает —
+     * UI остаётся в STARTING, а через 35 секунд показывает ошибку. Поэтому
+     * перед стартом ждём гарантированного завершения процесса.
+     */
+    const val RESTART_SETTLE_MS = 1_200L
+
+    /** Повторный старт, если первый ACTION_START потерялся/пришёл в умирающий процесс. */
+    private const val START_RETRY_MS = 5_000L
+    private const val START_TIMEOUT_MS = 35_000L
+
     private lateinit var appContext: Context
     private val _state = MutableStateFlow(EngineState())
     val state: StateFlow<EngineState> = _state.asStateFlow()
     private var watchdog: Job? = null
     private var session: Long = 0L
+    /** Перезапуски идут строго по очереди: иначе два stop/start могут обогнать друг друга. */
+    private val restartLock = Mutex()
 
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -168,7 +188,7 @@ object DpiEngine {
             return true
         }
         val pausedBySchedule = io.github.robin19666.zapretmanager.core.EngineMemory.schedulePaused(appContext)
-        if (active && pausedBySchedule && !state.running && !state.busy && prepareIntent(appContext) == null) {
+        if (active && pausedBySchedule && state.phase == EnginePhase.STOPPED && prepareIntent(appContext) == null) {
             io.github.robin19666.zapretmanager.core.EngineMemory.setSchedulePaused(appContext, false)
             LogBus.i("Расписание", "Окно началось — включаю обход")
             startNow()
@@ -197,9 +217,20 @@ object DpiEngine {
         // выбросит исключение, состояние не должно остаться в STARTING навсегда.
         watchdog?.cancel()
         watchdog = ZmScope.scope.launch {
-            delay(35_000)
+            var elapsed = 0L
+            while (elapsed < START_TIMEOUT_MS) {
+                delay(START_RETRY_MS)
+                elapsed += START_RETRY_MS
+                if (_state.value.phase != EnginePhase.STARTING) return@launch
+                // Если сервис уже жив, повторный ACTION_START только попросит его
+                // опубликовать состояние; если процесс успел умереть — поднимет новый.
+                if (elapsed == START_RETRY_MS || elapsed == START_RETRY_MS * 3) {
+                    LogBus.w("Ускорение", "Движок не ответил за ${elapsed / 1000} с — повторяю запуск")
+                    runCatching { ByeDpiVpnService.start(appContext, session) }
+                }
+            }
             if (_state.value.phase == EnginePhase.STARTING) {
-                apply(EnginePhase.ERROR, "Движок не ответил за 35 секунд", "")
+                apply(EnginePhase.ERROR, "Движок не ответил за ${START_TIMEOUT_MS / 1000} секунд", "")
             }
         }
         try {
@@ -224,6 +255,17 @@ object DpiEngine {
 
     fun stop() {
         if (!::appContext.isInitialized) return
+        when (_state.value.phase) {
+            // Уже выключен/упал: не поднимаем сервис только ради ACTION_STOP.
+            EnginePhase.STOPPED -> return
+            EnginePhase.ERROR -> {
+                watchdog?.cancel()
+                watchdog = null
+                apply(EnginePhase.STOPPED, "Ускорение соединения выключен", "")
+                return
+            }
+            else -> Unit
+        }
         _state.value = EngineState(EnginePhase.STOPPING, "Остановка…", System.currentTimeMillis())
         ByeDpiVpnService.stop(appContext, session)
         // Если сервис уже не отвечает (например, его процесс убит), не оставляем UI в «Остановка…».
@@ -237,7 +279,47 @@ object DpiEngine {
     }
 
     fun toggle() {
-        if (_state.value.running || _state.value.phase == EnginePhase.STARTING) stop() else startNow()
+        when (_state.value.phase) {
+            EnginePhase.RUNNING, EnginePhase.STARTING -> stop()
+            // После ошибки процесс :native ещё завершается: обычный startNow()
+            // мог потеряться. restart() выдерживает паузу и поднимает заново.
+            EnginePhase.ERROR -> restart()
+            else -> startNow()
+        }
+    }
+
+    /**
+     * Останавливает движок и дожидается, пока процесс `:native` действительно
+     * завершится. Возвращает false, только если сервис так и не ответил.
+     *
+     * Вызывать вместо пары `stop(); awaitPhase(STOPPED)` в тесте стратегий,
+     * автоподборе, стороже и наблюдателе сети: без паузы на завершение процесса
+     * следующий `startNow()` попадает в умирающий сервис и теряется.
+     */
+    suspend fun stopAndWait(timeoutMs: Long = 12_000L): Boolean {
+        if (!::appContext.isInitialized) return false
+        val phase = _state.value.phase
+        if (phase == EnginePhase.STOPPED || phase == EnginePhase.ERROR) {
+            // Сервис мог только что отправить ERROR и ещё завершать процесс.
+            delay(RESTART_SETTLE_MS)
+            return true
+        }
+        stop()
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < deadline &&
+            _state.value.phase != EnginePhase.STOPPED &&
+            _state.value.phase != EnginePhase.ERROR
+        ) {
+            delay(100)
+        }
+        if (_state.value.phase != EnginePhase.STOPPED && _state.value.phase != EnginePhase.ERROR) {
+            LogBus.w("Ускорение", "Сервис не подтвердил остановку за ${timeoutMs / 1000} с")
+            return false
+        }
+        // STOPPED отправляется до killProcess(): даём процессу :native умереть,
+        // иначе новый byedpi не сможет запуститься в том же процессе.
+        delay(RESTART_SETTLE_MS)
+        return true
     }
 
     /**
@@ -247,21 +329,24 @@ object DpiEngine {
      */
     fun restart() {
         if (!::appContext.isInitialized) return
-        if (_state.value.phase == EnginePhase.STOPPED || _state.value.phase == EnginePhase.ERROR) {
-            startNow()
-            return
-        }
-        LogBus.i("Ускорение", "Перезапуск с новыми параметрами")
-        stop()
         ZmScope.launch {
-            val deadline = System.currentTimeMillis() + 12_000
-            while (System.currentTimeMillis() < deadline &&
-                _state.value.phase != EnginePhase.STOPPED &&
-                _state.value.phase != EnginePhase.ERROR
-            ) {
-                delay(200)
+            restartLock.withLock {
+                when (_state.value.phase) {
+                    EnginePhase.STOPPED -> {
+                        delay(RESTART_SETTLE_MS)
+                        startNow()
+                    }
+                    EnginePhase.ERROR -> {
+                        // После ошибки процесс тоже завершается с задержкой.
+                        delay(RESTART_SETTLE_MS)
+                        startNow()
+                    }
+                    else -> {
+                        LogBus.i("Ускорение", "Перезапуск с новыми параметрами")
+                        if (stopAndWait()) startNow()
+                    }
+                }
             }
-            startNow()
         }
     }
 }

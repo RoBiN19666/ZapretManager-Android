@@ -1,10 +1,15 @@
 package io.github.robin19666.zapretmanager.core
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.net.HttpURLConnection
 import java.net.InetSocketAddress
 import java.net.Proxy
+import java.net.Socket
 import java.net.URL
 
 data class SiteCheck(
@@ -21,27 +26,33 @@ data class SiteCheck(
  * Если ускорение соединения включён, запросы идут через SOCKS5-порт byedpi — то есть
  * ровно тем путём, которым ходит обычный трафик, с применением desync.
  * Без туннеля проверяется прямое соединение.
+ *
+ * Telegram здесь сознательно нет: `web.telegram.org` — обычный HTTPS-сайт, он не
+ * показывает, работает ли MTProto в приложении. Для Telegram есть отдельная
+ * проверка локального прокси на экране «Прокси».
  */
 object NetCheck {
-    private data class Target(val name: String, val url: String, val host: String)
+    private data class Target(
+        val name: String,
+        val url: String,
+        val host: String,
+        /** Какой код действительно означает «сервис доступен». */
+        val expected: IntRange,
+    )
 
     private val targets = listOf(
-        Target("YouTube", "https://www.youtube.com/generate_204", "youtube.com"),
-        Target("Discord", "https://discord.com/api/v9/gateway", "discord.com"),
-        Target("Cloudflare", "https://cp.cloudflare.com/generate_204", "cloudflare.com"),
-        Target("Telegram", "https://web.telegram.org/", "telegram.org"),
+        Target("YouTube", "https://www.youtube.com/generate_204", "youtube.com", 204..204),
+        Target("Discord", "https://discord.com/api/v9/gateway", "discord.com", 200..299),
+        Target("Cloudflare", "https://cp.cloudflare.com/generate_204", "cloudflare.com", 204..204),
     )
 
     /**
      * @param socksPort порт byedpi: запросы к сервисам пойдут через туннель с desync.
-     * @param tgPort порт локального MTProto-прокси — добавляет отдельную проверку
-     *   Telegram-прокси, потому что `web.telegram.org` ходит по HTTPS и не показывает,
-     *   работает ли путь Telegram (MTProto) в приложении.
+     * @param timeoutMs таймаут одного запроса.
+     * @param quick оставлен для совместимости: целей и так три.
      */
     suspend fun run(
         socksPort: Int? = null,
-        tgPort: Int? = null,
-        tgRouteReady: Boolean? = null,
         timeoutMs: Int = 7_000,
         quick: Boolean = false,
     ): List<SiteCheck> = withContext(Dispatchers.IO) {
@@ -51,11 +62,32 @@ object NetCheck {
             Proxy.NO_PROXY
         }
         val list = if (quick) targets.take(3) else targets
-        val checks = list.map { target -> check(target, proxy, timeoutMs) }
-        if (tgPort != null && tgPort > 0) checks + checkTgProxy(tgPort, tgRouteReady) else checks
+        // Проверки независимы, поэтому идут параллельно: одна медленная цель
+        // больше не растягивает весь прогон и не «съедает» таймаут остальных.
+        coroutineScope {
+            list.map { target ->
+                async { checkWithRetry(target, proxy, timeoutMs) }
+            }.awaitAll()
+        }
     }
 
-    private fun check(target: Target, proxy: Proxy, timeoutMs: Int = 7_000): SiteCheck {
+    /**
+     * Один быстрый повтор только для «мгновенных» сбоев (reset/refused). Долгий
+     * таймаут не повторяем: это не случайность, а заблокированный путь, и второй
+     * такой же таймаут лишь удлинил бы перебор стратегий.
+     */
+    private suspend fun checkWithRetry(target: Target, proxy: Proxy, timeoutMs: Int): SiteCheck {
+        val first = checkOnce(target, proxy, timeoutMs)
+        // Код ответа уже получен — повтор не изменит 403/редирект, только замедлит
+        // перебор. Повторяем лишь сетевые сбои, которые успели произойти быстро.
+        if (first.ok || first.detail.startsWith("HTTP") || first.millis >= timeoutMs / 2) {
+            return first
+        }
+        delay(250)
+        return checkOnce(target, proxy, timeoutMs)
+    }
+
+    private fun checkOnce(target: Target, proxy: Proxy, timeoutMs: Int): SiteCheck {
         val started = System.currentTimeMillis()
         var connection: HttpURLConnection? = null
         return try {
@@ -69,12 +101,19 @@ object NetCheck {
             }
             val code = connection.responseCode
             val elapsed = System.currentTimeMillis() - started
+            val ok = code in target.expected
             SiteCheck(
                 name = target.name,
                 host = target.host,
-                ok = code in 200..499,
+                ok = ok,
                 millis = elapsed,
-                detail = "HTTP $code",
+                detail = if (ok) {
+                    "HTTP $code"
+                } else {
+                    // Раньше любой 2xx–4xx считался успехом, поэтому редирект
+                    // провайдера на заглушку или 403 от DPI выглядели как «работает».
+                    "HTTP $code, ожидался ${expectedText(target.expected)}"
+                },
             )
         } catch (t: Throwable) {
             SiteCheck(
@@ -88,6 +127,9 @@ object NetCheck {
             runCatching { connection?.disconnect() }
         }
     }
+
+    private fun expectedText(range: IntRange): String =
+        if (range.first == range.last) range.first.toString() else "${range.first}..${range.last}"
 
     /**
      * TCP-проверка локального прокси Telegram.
@@ -105,7 +147,7 @@ object NetCheck {
                 null -> "порт открыт"
             }
             try {
-                java.net.Socket().use { socket ->
+                Socket().use { socket ->
                     socket.connect(InetSocketAddress("127.0.0.1", port), 1500)
                 }
                 SiteCheck(

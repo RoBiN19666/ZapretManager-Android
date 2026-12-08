@@ -284,7 +284,9 @@ fun AutotuneScreen(vm: ZmViewModel, onBack: () -> Unit) {
                     title = result.candidate.label,
                     args = result.candidate.args,
                     summary = result.summary,
-                    note = if (result.passed < result.total) result.note else "",
+                    // note уже пустой у полностью успешного кандидата; при total=0
+                    // (движок не стартовал) раньше он скрывался из-за 0 < 0.
+                    note = result.note,
                     active = settings.customArgs.trim() == result.candidate.args.trim() &&
                         result.candidate.args.isNotBlank(),
                     summaryPassed = result.passed > 0,

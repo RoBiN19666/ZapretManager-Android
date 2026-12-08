@@ -8,8 +8,6 @@ import android.os.Handler
 import android.os.Looper
 import io.github.robin19666.zapretmanager.byedpi.DpiEngine
 import io.github.robin19666.zapretmanager.tgproxy.TgProxyController
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 
 enum class SwitchAction { NONE, IMMEDIATE, DELAYED }
 
@@ -159,7 +157,7 @@ object NetworkWatcher {
         }
         LogBus.i("Сеть", "${snapshot.label}: применён профиль «${profile.label}»")
 
-        if (DpiEngine.state.value.running || DpiEngine.state.value.phase == EnginePhase.STARTING) {
+        if (DpiEngine.state.value.running || DpiEngine.state.value.busy) {
             if (!sameStrategy) restartDpi()
         }
         if (TgProxyController.state.value.running && !sameTg) {
@@ -168,16 +166,8 @@ object NetworkWatcher {
     }
 
     private fun restartDpi() {
-        ZmScope.launch {
-            DpiEngine.stop()
-            val deadline = System.currentTimeMillis() + 10_000
-            while (System.currentTimeMillis() < deadline &&
-                DpiEngine.state.value.phase != EnginePhase.STOPPED &&
-                DpiEngine.state.value.phase != EnginePhase.ERROR
-            ) {
-                delay(200)
-            }
-            DpiEngine.startNow()
-        }
+        // DpiEngine.restart() сам ждёт завершения процесса :native перед новым
+        // стартом — иначе смена сети оставляла движок в STARTING до 35-секундной ошибки.
+        DpiEngine.restart()
     }
 }

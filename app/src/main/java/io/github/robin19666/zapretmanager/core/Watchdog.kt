@@ -55,16 +55,9 @@ object Watchdog {
                     if (failures < 2) continue
                     LogBus.w("Сторож", "Туннель не отвечает — перезапускаю ускорение соединения")
                     failures = 0
-                    DpiEngine.stop()
-                    // Ждём именно STOPPED/ERROR, иначе startNow() увидит
-                    // STOPPING (busy) и молча ничего не сделает.
-                    val deadline = System.currentTimeMillis() + 8_000
-                    while (System.currentTimeMillis() < deadline && DpiEngine.state.value.busy) {
-                        delay(200)
-                    }
-                    if (!DpiEngine.state.value.running && !DpiEngine.state.value.busy) {
-                        DpiEngine.startNow()
-                    }
+                    // stopAndWait() дожидается завершения процесса :native;
+                    // без этого startNow() терялся в умирающем сервисе.
+                    if (DpiEngine.stopAndWait()) DpiEngine.startNow()
                 }
             } finally {
                 // Сбрасываем ссылку в любом случае: иначе после отмены/исключения

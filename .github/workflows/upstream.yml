@@ -1,8 +1,8 @@
 name: Upstream watch
 
 # Раз в неделю проверяет, появились ли новые коммиты в upstream-сабмодулях.
-# Ничего не мержит и не коммитит автоматически: создаёт issue с SHA и diff,
-# решение об обновлении принимает человек после ревью и сборки.
+# Ничего не мержит и не коммитит автоматически: обновляет один issue со SHA и
+# diff, решение об обновлении принимает человек после ревью и сборки.
 
 on:
   schedule:
@@ -23,17 +23,31 @@ jobs:
 
       - name: Update submodules in worktree
         run: |
-          git submodule update --remote --merge app/src/main/cpp/byedpi || true
-          git submodule update --remote --merge app/src/main/jni/hev-socks5-tunnel || true
-          git submodule update --remote --merge third_party/tgwsproxy || true
-          if git diff --quiet && git diff --cached --quiet; then
+          set -euo pipefail
+          # --checkout, а не --merge: merge оставлял в сабмодулях незакоммиченные
+          # изменения, и каждый прогон сообщал о «-dirty», даже когда апстрим не менялся.
+          git submodule update --init --recursive --checkout
+          git submodule update --remote --checkout \
+            app/src/main/cpp/byedpi \
+            app/src/main/jni/hev-socks5-tunnel \
+            third_party/tgwsproxy
+
+          # Сравниваем только gitlink-и (реальные новые коммиты). Грязное рабочее
+          # дерево сабмодуля — не новость об апстриме и в отчёт попадать не должно.
+          git diff --submodule=short --ignore-submodules=dirty > upstream-status.txt
+          if [ ! -s upstream-status.txt ]; then
             echo "Обновлений в upstream нет"
             exit 0
           fi
-          git submodule status > upstream-status.txt
-          git diff --submodule=short >> upstream-status.txt
+          {
+            echo "Проверено: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo
+            cat upstream-status.txt
+          } > upstream-status.txt.tmp
+          mv upstream-status.txt.tmp upstream-status.txt
+          cat upstream-status.txt
 
-      - name: Open issue for review
+      - name: Open or update review issue
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -41,7 +55,6 @@ jobs:
             echo "Нечего публиковать"
             exit 0
           fi
-          TITLE="Upstream updates $(date -u +%Y-%m-%d)"
           {
             echo "Обнаружены новые коммиты в upstream-сабмодулях."
             echo
@@ -51,4 +64,19 @@ jobs:
             cat upstream-status.txt
             echo '```'
           } > body.md
-          gh issue create --title "$TITLE" --body-file body.md
+
+          # Один открытый issue вместо weekly-спама: если он уже есть — обновляем
+          # его тело и заголовок, иначе создаём новый. Старые датированные issues
+          # (если остались) не трогаем, но новые больше не появляются.
+          EXISTING="$(gh issue list --state open --search 'Upstream updates in:title' \
+            --limit 1 --json number --jq '.[0].number // empty')"
+          if [ -n "$EXISTING" ]; then
+            gh issue edit "$EXISTING" \
+              --title "Upstream updates" \
+              --body-file body.md
+            echo "Обновлён issue #$EXISTING"
+          else
+            gh issue create \
+              --title "Upstream updates" \
+              --body-file body.md
+          fi
