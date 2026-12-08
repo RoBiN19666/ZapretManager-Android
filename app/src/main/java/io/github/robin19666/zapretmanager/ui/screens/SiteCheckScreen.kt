@@ -121,7 +121,7 @@ fun SiteCheckScreen(onBack: () -> Unit) {
                 )
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("youtube.com", "discord.com", "rutracker.org").forEach { sample ->
+                    listOf("youtube.com", "discord.com", "instagram.com").forEach { sample ->
                         FilterChip(
                             selected = host == sample,
                             onClick = { host = sample },

@@ -44,12 +44,16 @@ object NetCheck {
         Target("YouTube", "https://www.youtube.com/generate_204", "youtube.com", 204..204),
         Target("Discord", "https://discord.com/api/v9/gateway", "discord.com", 200..299),
         Target("Cloudflare", "https://cp.cloudflare.com/generate_204", "cloudflare.com", 204..204),
+        // robots.txt — маленький стабильный ответ 200 без авторизации и редиректов.
+        // Проверяем именно www.instagram.com: DPI обычно смотрит на SNI этого домена.
+        Target("Instagram", "https://www.instagram.com/robots.txt", "instagram.com", 200..299),
     )
 
     /**
      * @param socksPort порт byedpi: запросы к сервисам пойдут через туннель с desync.
      * @param timeoutMs таймаут одного запроса.
-     * @param quick оставлен для совместимости: целей и так три.
+     * @param quick первые три цели: для сторожа и чернового прохода автоподбора,
+     *   финальная проверка и тест стратегий всегда идут по всем целям.
      */
     suspend fun run(
         socksPort: Int? = null,
