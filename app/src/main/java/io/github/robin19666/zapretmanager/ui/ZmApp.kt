@@ -174,7 +174,7 @@ fun ZmApp(vm: ZmViewModel) {
 
     val backTarget = when (current) {
         "autotune" -> "strategies"
-        "diagnostics", "lists", "sitecheck", "network", "hosts" -> "settings"
+        "diagnostics", "lists", "sitecheck", "network", "hosts", "vpn" -> "settings"
         else -> null
     }
     BackHandler(enabled = backTarget != null) {
@@ -269,7 +269,15 @@ fun ZmApp(vm: ZmViewModel) {
                     settings = settings,
                     updates = updates,
                     section = section,
-                    onSectionChange = { settingsSection = it },
+                    onSectionChange = { newSection ->
+                        if (newSection == "vpn") {
+                            // «Свой VPN» — отдельный экран, а не карточка внутри Settings.
+                            settingsSection = null
+                            current = "vpn"
+                        } else {
+                            settingsSection = newSection
+                        }
+                    },
                     onOpenDiagnostics = { current = "diagnostics" },
                     onOpenLists = { current = "lists" },
                     onOpenSiteCheck = { current = "sitecheck" },
