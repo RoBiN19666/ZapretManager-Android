@@ -33,6 +33,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.robin19666.zapretmanager.core.Hosts
+import io.github.robin19666.zapretmanager.ui.ChipFlow
 import io.github.robin19666.zapretmanager.ui.GhostButton
 import io.github.robin19666.zapretmanager.ui.PrimaryButton
 import io.github.robin19666.zapretmanager.ui.SectionTitle
@@ -79,7 +80,7 @@ fun HostsScreen(vm: ZmViewModel, onBack: () -> Unit) {
         item {
             ZmCard {
                 SectionTitle(stringResource(R.string.hosts_mode))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ChipFlow {
                     FilterChip(
                         selected = settings.hostsMode == Hosts.HOSTS_ALL,
                         onClick = { vm.updateSettings { it.copy(hostsMode = Hosts.HOSTS_ALL) } },

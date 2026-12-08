@@ -52,6 +52,7 @@ import io.github.robin19666.zapretmanager.core.SiteCheck
 import io.github.robin19666.zapretmanager.core.SiteListInfo
 import io.github.robin19666.zapretmanager.core.SiteLists
 import io.github.robin19666.zapretmanager.core.UpdateManager
+import io.github.robin19666.zapretmanager.ui.ChipFlow
 import io.github.robin19666.zapretmanager.ui.GhostButton
 import io.github.robin19666.zapretmanager.ui.PrimaryButton
 import io.github.robin19666.zapretmanager.ui.SectionTitle
@@ -168,7 +169,7 @@ fun SiteListsScreen(vm: ZmViewModel, onBack: () -> Unit) {
                                     color = ZmColors.textSecondary,
                                 )
                             }
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            ChipFlow {
                                 FilterChip(
                                     selected = mode == PerDomain.ExtraConfig.OFF,
                                     onClick = { vm.setExtraListMode(list.id, PerDomain.ExtraConfig.OFF) },

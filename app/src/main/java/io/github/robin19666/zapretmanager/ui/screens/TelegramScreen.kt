@@ -43,6 +43,7 @@ import io.github.robin19666.zapretmanager.tgproxy.TgSecret
 import io.github.robin19666.zapretmanager.tgproxy.TgNative
 import io.github.robin19666.zapretmanager.tgproxy.TgProxyController
 import io.github.robin19666.zapretmanager.tgproxy.TgStatus
+import io.github.robin19666.zapretmanager.ui.ChipFlow
 import io.github.robin19666.zapretmanager.ui.GhostButton
 import io.github.robin19666.zapretmanager.ui.KeyValueRow
 import io.github.robin19666.zapretmanager.ui.PrimaryButton
@@ -244,7 +245,7 @@ fun TelegramScreen(
                 )
                 Spacer(Modifier.height(10.dp))
                 Text(stringResource(R.string.tg_route), fontSize = 12.sp, color = ZmColors.textSecondary)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ChipFlow {
                     routes.forEach { (value, label) ->
                         FilterChip(
                             selected = route == value,

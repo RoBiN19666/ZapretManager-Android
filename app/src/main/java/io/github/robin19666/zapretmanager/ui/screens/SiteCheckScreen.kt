@@ -41,6 +41,7 @@ import io.github.robin19666.zapretmanager.core.EnginePhase
 import io.github.robin19666.zapretmanager.core.SiteCheckEngine
 import io.github.robin19666.zapretmanager.core.SiteCheckReport
 import io.github.robin19666.zapretmanager.core.SiteVerdict
+import io.github.robin19666.zapretmanager.ui.ChipFlow
 import io.github.robin19666.zapretmanager.ui.GhostButton
 import io.github.robin19666.zapretmanager.ui.PrimaryButton
 import io.github.robin19666.zapretmanager.ui.ZmCard
@@ -120,7 +121,7 @@ fun SiteCheckScreen(onBack: () -> Unit) {
                     ),
                 )
                 Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ChipFlow {
                     listOf("youtube.com", "discord.com", "instagram.com").forEach { sample ->
                         FilterChip(
                             selected = host == sample,

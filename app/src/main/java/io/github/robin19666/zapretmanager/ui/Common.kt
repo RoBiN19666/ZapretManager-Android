@@ -37,11 +37,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -67,6 +70,27 @@ import androidx.compose.ui.unit.sp
 import io.github.robin19666.zapretmanager.core.EnginePhase
 import io.github.robin19666.zapretmanager.ui.theme.LocalNewYear
 import io.github.robin19666.zapretmanager.ui.theme.ZmColors
+
+/**
+ * Ряд чипов, который переносится на новую строку при крупном шрифте.
+ *
+ * Обычный Row с тремя-четырьмя FilterChip при fontScale 1.3–2.0 выталкивает
+ * последний чип за экран: он остаётся кликабельным у края, но не виден.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun ChipFlow(
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    FlowRow(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        content()
+    }
+}
 
 @Composable
 fun ZmCard(
@@ -371,7 +395,7 @@ fun PrimaryButton(
     val contentColor = if (enabled) MaterialTheme.colorScheme.onPrimary else ZmColors.textSecondary
     Box(
         modifier = modifier
-            .height(46.dp)
+            .heightIn(min = 46.dp)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
@@ -413,10 +437,11 @@ fun PrimaryButton(
             color = contentColor,
             fontWeight = FontWeight.SemiBold,
             fontSize = 13.sp,
-            maxLines = 1,
-            softWrap = false,
+            maxLines = 2,
+            softWrap = true,
             overflow = TextOverflow.Ellipsis,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
         )
     }
 }
@@ -452,7 +477,7 @@ fun GhostButton(
     val contentColor = if (enabled) MaterialTheme.colorScheme.onSurface else ZmColors.textSecondary
     Box(
         modifier = modifier
-            .height(46.dp)
+            .heightIn(min = 46.dp)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
@@ -492,10 +517,11 @@ fun GhostButton(
             text,
             color = contentColor,
             fontSize = 13.sp,
-            maxLines = 1,
-            softWrap = false,
+            maxLines = 2,
+            softWrap = true,
             overflow = TextOverflow.Ellipsis,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
         )
     }
 }

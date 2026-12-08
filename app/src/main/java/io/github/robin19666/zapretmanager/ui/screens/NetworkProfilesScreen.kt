@@ -50,6 +50,7 @@ import io.github.robin19666.zapretmanager.core.NetworkProfiles
 import io.github.robin19666.zapretmanager.core.NetworkSnapshot
 import io.github.robin19666.zapretmanager.core.NetworkWatcher
 import io.github.robin19666.zapretmanager.core.Settings
+import io.github.robin19666.zapretmanager.ui.ChipFlow
 import io.github.robin19666.zapretmanager.ui.GhostButton
 import io.github.robin19666.zapretmanager.ui.PrimaryButton
 import io.github.robin19666.zapretmanager.ui.SectionTitle
@@ -201,7 +202,7 @@ fun NetworkProfilesScreen(vm: ZmViewModel, onBack: () -> Unit) {
                     fontSize = 12.sp,
                     color = ZmColors.textSecondary,
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ChipFlow {
                     listOf(3, 8, 15, 30).forEach { seconds ->
                         FilterChip(
                             selected = settings.wifiLossDelaySec == seconds,

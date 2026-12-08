@@ -61,6 +61,7 @@ import io.github.robin19666.zapretmanager.core.NetworkInfo
 import io.github.robin19666.zapretmanager.core.NetworkProfiles
 import io.github.robin19666.zapretmanager.core.NetworkSnapshot
 import io.github.robin19666.zapretmanager.core.TuningGuard
+import io.github.robin19666.zapretmanager.ui.ChipFlow
 import io.github.robin19666.zapretmanager.ui.GhostButton
 import io.github.robin19666.zapretmanager.ui.LocalNavBarInset
 import io.github.robin19666.zapretmanager.ui.LocalTopBarInset
@@ -338,7 +339,7 @@ fun StrategiesScreen(
 
         if (orderedResults.isNotEmpty()) {
             item {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ChipFlow {
                     FilterChip(
                         selected = showResults,
                         onClick = { showResults = true },

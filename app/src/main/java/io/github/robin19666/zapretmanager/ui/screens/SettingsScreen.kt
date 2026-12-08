@@ -73,6 +73,7 @@ import io.github.robin19666.zapretmanager.core.LogBus
 import io.github.robin19666.zapretmanager.core.Power
 import io.github.robin19666.zapretmanager.core.SplitMode
 import io.github.robin19666.zapretmanager.core.UpdateManager
+import io.github.robin19666.zapretmanager.ui.ChipFlow
 import io.github.robin19666.zapretmanager.ui.GhostButton
 import io.github.robin19666.zapretmanager.ui.KeyValueRow
 import io.github.robin19666.zapretmanager.ui.PrimaryButton
@@ -263,7 +264,7 @@ fun SettingsScreen(
 
                 Spacer(Modifier.height(12.dp))
                 Text(stringResource(R.string.set_split_title), fontSize = 12.sp, color = ZmColors.textSecondary)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ChipFlow {
                     listOf(
                         SplitMode.ALL to stringResource(R.string.set_split_all),
                         SplitMode.EXCLUDE to stringResource(R.string.set_split_black),

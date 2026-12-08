@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.robin19666.zapretmanager.core.AppSettings
+import io.github.robin19666.zapretmanager.ui.ChipFlow
 import io.github.robin19666.zapretmanager.ui.SectionTitle
 import io.github.robin19666.zapretmanager.ui.SwitchRow
 import io.github.robin19666.zapretmanager.ui.ZmCard
@@ -40,7 +41,7 @@ internal fun AppearanceCard(settings: AppSettings, vm: ZmViewModel) {
     ZmCard {
         SectionTitle(stringResource(R.string.app_appearance))
         Text(stringResource(R.string.app_theme), fontSize = 13.sp)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        ChipFlow {
             listOf(
                 "system" to stringResource(R.string.app_theme_system),
                 "light" to stringResource(R.string.app_theme_light),
