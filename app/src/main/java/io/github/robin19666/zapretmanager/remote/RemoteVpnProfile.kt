@@ -137,16 +137,17 @@ data class RemoteVpnProfile(
             var body = text.trim()
             if (body.isEmpty()) return emptyList()
             if (!body.contains("://")) {
-                body = runCatching {
-                    String(Base64.getMimeDecoder().decode(body), Charsets.UTF_8)
-                }.getOrDefault(body)
+                // Подписки бывают в standard и URL-safe base64, иногда без padding.
+                body = decodeBase64(body) ?: body
             }
-            return body.lineSequence()
+            val parsed = body.lineSequence()
                 .map { it.trim() }
                 .filter { it.contains("://") }
                 .mapNotNull { parseLink(it) }
                 .distinctBy { it.id }
                 .toList()
+            if (parsed.isNotEmpty()) return parsed
+            return parseLinks(body)
         }
 
         private fun parseVless(link: String): RemoteVpnProfile? {
@@ -332,8 +333,11 @@ data class RemoteVpnProfile(
             UUID.nameUUIDFromBytes(link.trim().toByteArray()).toString()
 
         private fun decodeBase64(raw: String): String? = runCatching {
-            val normalized = raw.trim().replace('-', '+').replace('_', '/')
-            String(Base64.getMimeDecoder().decode(normalized), Charsets.UTF_8)
+            val normalized = raw.filterNot { it.isWhitespace() }
+                .replace('-', '+')
+                .replace('_', '/')
+            val padded = normalized + "=".repeat((4 - normalized.length % 4) % 4)
+            String(Base64.getMimeDecoder().decode(padded), Charsets.UTF_8)
         }.getOrNull()
     }
 }

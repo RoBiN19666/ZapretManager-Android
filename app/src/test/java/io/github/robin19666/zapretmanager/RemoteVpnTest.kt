@@ -36,6 +36,17 @@ class RemoteVpnTest {
     }
 
     @Test
+    fun parsesUrlSafeBase64SubscriptionWithoutPadding() {
+        val link = "vless://123e4567-e89b-12d3-a456-426614174000@example.com:443" +
+            "?security=tls&sni=example.com#S"
+        val encoded = java.util.Base64.getUrlEncoder().withoutPadding()
+            .encodeToString((link + "\n").toByteArray())
+        val profiles = RemoteVpnProfile.parseSubscription(encoded)
+        assertEquals(1, profiles.size)
+        assertEquals("example.com", profiles.first().server)
+    }
+
+    @Test
     fun keepsPlusInRealityKeyAndReadsAlpn() {
         val link = "vless://123e4567-e89b-12d3-a456-426614174000@example.com:443" +
             "?security=reality&sni=example.com&pbk=ab%2Bcd/ef==&sid=01&type=grpc&serviceName=grpc" +

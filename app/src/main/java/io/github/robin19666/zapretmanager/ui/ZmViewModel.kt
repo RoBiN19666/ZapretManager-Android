@@ -172,6 +172,31 @@ class ZmViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun renameRemoteSubscription(name: String) {
+        val current = Settings.current()
+        val subscription = RemoteVpnSubscription.fromJson(current.remoteVpnSubscription) ?: return
+        Settings.update {
+            it.copy(remoteVpnSubscription = subscription.copy(name = name.trim().take(80)).toJson())
+        }
+    }
+
+    fun deleteRemoteSubscription() {
+        val current = Settings.current()
+        val subscription = RemoteVpnSubscription.fromJson(current.remoteVpnSubscription) ?: return
+        val ids = subscription.profileIds.toSet()
+        val remaining = RemoteVpnStore.profiles(current.remoteVpnProfiles)
+            .filterNot { it.id in ids }
+        val json = RemoteVpnStore.save(remaining)
+        Settings.update {
+            it.copy(
+                remoteVpnProfiles = json,
+                remoteVpnSubscription = "",
+                remoteVpnActiveId = remaining.firstOrNull()?.id.orEmpty(),
+            )
+        }
+        if (Settings.current().remoteVpnEnabled) restartIfRunning()
+    }
+
     fun removeRemoteProfile(id: String) {
         val current = Settings.current()
         val json = RemoteVpnStore.remove(current.remoteVpnProfiles, id)

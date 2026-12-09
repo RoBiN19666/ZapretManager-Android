@@ -563,5 +563,10 @@
     <string name="tab_vpn">VPN</string>
     <string name="vpn_collapse">Collapse profiles</string>
     <string name="vpn_unsupported">transport is not supported by sing-box</string>
+    <string name="vpn_subscription_menu">Subscription menu</string>
+    <string name="vpn_rename_subscription">Rename subscription</string>
+    <string name="vpn_rename_subscription_hint">Subscription name</string>
+    <string name="vpn_delete_subscription">Delete subscription</string>
+    <string name="vpn_delete_subscription_warning">Profiles from this subscription will be deleted. Manually added profiles will remain.</string>
     <string name="vpn_expand">Expand profiles</string>
 </resources>

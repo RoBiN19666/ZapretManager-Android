@@ -24,6 +24,7 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Speed
@@ -61,6 +62,7 @@ import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
 import io.github.robin19666.zapretmanager.R
 import io.github.robin19666.zapretmanager.byedpi.PerDomain
+import io.github.robin19666.zapretmanager.core.LogBus
 import io.github.robin19666.zapretmanager.core.Ports
 import io.github.robin19666.zapretmanager.remote.RemoteVpn
 import io.github.robin19666.zapretmanager.remote.RemoteVpnPing
@@ -126,6 +128,10 @@ fun RemoteVpnScreen(vm: ZmViewModel, onBack: () -> Unit) {
     var diagnostics by remember { mutableStateOf<String?>(null) }
     var diagnosing by remember { mutableStateOf(false) }
     var expanded by remember { mutableStateOf(true) }
+    var subscriptionMenu by remember { mutableStateOf(false) }
+    var renameSubscription by remember { mutableStateOf(false) }
+    var renameSubscriptionText by remember { mutableStateOf("") }
+    var deleteSubscription by remember { mutableStateOf(false) }
 
     fun addLinks(raw: String) {
         val text = raw.trim()
@@ -179,9 +185,12 @@ fun RemoteVpnScreen(vm: ZmViewModel, onBack: () -> Unit) {
                     } finally {
                         connection.disconnect()
                     }
+                }.onFailure {
+                    LogBus.e("VPN", "подписка: ${it.javaClass.simpleName}: ${it.message}")
                 }.getOrNull()
             }
             val parsed = fetched?.text?.let { RemoteVpnProfile.parseSubscription(it) }.orEmpty()
+            LogBus.i("VPN", "подписка: ${fetched?.text?.length ?: 0} символов, профилей ${parsed.size}")
             busy = false
             if (parsed.isEmpty()) {
                 context.toast(context.getString(R.string.vpn_subscription_empty))
@@ -353,6 +362,37 @@ fun RemoteVpnScreen(vm: ZmViewModel, onBack: () -> Unit) {
                                 contentDescription = stringResource(R.string.vpn_ping_all),
                                 tint = ZmColors.textSecondary,
                             )
+                        }
+                        if (subscriptionInfo != null) {
+                            Box {
+                                IconButton(onClick = { subscriptionMenu = true }) {
+                                    Icon(
+                                        Icons.Rounded.MoreVert,
+                                        contentDescription = stringResource(R.string.vpn_subscription_menu),
+                                        tint = ZmColors.textSecondary,
+                                    )
+                                }
+                                DropdownMenu(
+                                    expanded = subscriptionMenu,
+                                    onDismissRequest = { subscriptionMenu = false },
+                                ) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.vpn_rename_subscription)) },
+                                        onClick = {
+                                            subscriptionMenu = false
+                                            renameSubscriptionText = subscriptionInfo.name
+                                            renameSubscription = true
+                                        },
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.vpn_delete_subscription)) },
+                                        onClick = {
+                                            subscriptionMenu = false
+                                            deleteSubscription = true
+                                        },
+                                    )
+                                }
+                            }
                         }
                     }
                     subscriptionInfo?.let { info ->
@@ -725,6 +765,57 @@ fun RemoteVpnScreen(vm: ZmViewModel, onBack: () -> Unit) {
             },
             confirmButton = {
                 TextButton(onClick = { diagnostics = null }) {
+                    Text(stringResource(R.string.vpn_cancel))
+                }
+            },
+        )
+    }
+
+    if (renameSubscription) {
+        AlertDialog(
+            onDismissRequest = { renameSubscription = false },
+            title = { Text(stringResource(R.string.vpn_rename_subscription)) },
+            text = {
+                OutlinedTextField(
+                    value = renameSubscriptionText,
+                    onValueChange = { renameSubscriptionText = it.take(80) },
+                    label = { Text(stringResource(R.string.vpn_rename_subscription_hint)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        vm.renameRemoteSubscription(renameSubscriptionText)
+                        renameSubscription = false
+                    },
+                    enabled = renameSubscriptionText.isNotBlank(),
+                ) { Text(stringResource(R.string.vpn_save)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { renameSubscription = false }) {
+                    Text(stringResource(R.string.vpn_cancel))
+                }
+            },
+        )
+    }
+
+    if (deleteSubscription) {
+        AlertDialog(
+            onDismissRequest = { deleteSubscription = false },
+            title = { Text(stringResource(R.string.vpn_delete_subscription)) },
+            text = { Text(stringResource(R.string.vpn_delete_subscription_warning)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        vm.deleteRemoteSubscription()
+                        deleteSubscription = false
+                    },
+                ) { Text(stringResource(R.string.vpn_delete)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { deleteSubscription = false }) {
                     Text(stringResource(R.string.vpn_cancel))
                 }
             },
