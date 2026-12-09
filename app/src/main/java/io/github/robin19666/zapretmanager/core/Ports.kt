@@ -3,6 +3,7 @@ package io.github.robin19666.zapretmanager.core
 import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
+import kotlin.random.Random
 
 /**
  * Проверка, слушает ли кто-то порт на локальном интерфейсе.
@@ -28,19 +29,33 @@ object Ports {
     }
 
     /**
+     * Свободный локальный порт для sing-box.
+     *
+     * Берём диапазон вне `ip_local_port_range` (на Android это обычно
+     * 32768–60999): эфемерный порт, закрытый перед стартом sing-box, мог быть
+     * выдан исходящему соединению приложения, и тогда sing-box падал на bind.
+     * 1080/2080/2081 и уже занятые порты пропускаем.
+     */
+    fun freePort(vararg exclude: Int): Int {
+        val excluded = exclude.toSet() + setOf(1080, 2080, 2081)
+        repeat(64) {
+            val port = 20_000 + Random.nextInt(10_000)
+            if (port in excluded) return@repeat
+            if (!isListening(port)) return port
+        }
+        return runCatching {
+            generateSequence { ServerSocket(0).use { it.localPort } }
+                .first { it !in excluded }
+        }.getOrDefault(2080)
+    }
+
+    /**
      * Проверка «порт занят» без подключения: пробуем занять его сами.
      *
      * `BindException` означает, что порт уже слушают (наш рантайм). Такой опрос
      * не создаёт соединений и не шумит в статистике рантайма, поэтому именно он
      * используется для периодических проверок живости.
      */
-    /** Свободный локальный порт для свежего sing-box: старый процесс не мешает. */
-    fun freePort(): Int = runCatching {
-        generateSequence {
-            ServerSocket(0).use { it.localPort }
-        }.first { it != 1080 && it != 2080 && it != 2081 }
-    }.getOrDefault(2080)
-
     fun isListening(port: Int): Boolean {
         if (port <= 0) return false
         return try {

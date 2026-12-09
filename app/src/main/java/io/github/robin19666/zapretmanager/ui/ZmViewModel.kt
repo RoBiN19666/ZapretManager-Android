@@ -271,6 +271,12 @@ class ZmViewModel(application: Application) : AndroidViewModel(application) {
         if (Settings.current().remoteVpnEnabled) restartIfRunning()
     }
 
+    /** DNS-серверы именно для sing-box: несколько адресов через запятую. */
+    fun setRemoteDns(text: String) {
+        Settings.update { it.copy(remoteVpnDns = text.trim()) }
+        if (Settings.current().remoteVpnEnabled) restartIfRunning()
+    }
+
     /**
      * Включает дополнительный список в per-domain обход для текущей сети.
      * [mode] — off/global/custom, [args] — аргументы для custom.

@@ -20,6 +20,13 @@ class BootReceiver : BroadcastReceiver() {
         Settings.init(context)
         val settings = Settings.current()
 
+        // После перезагрузки не поднимаем движок, который работал до неё, если
+        // пользователь не включил автозапуск: иначе KeepAlive обходил бы настройку.
+        if (action == Intent.ACTION_BOOT_COMPLETED || action == Intent.ACTION_LOCKED_BOOT_COMPLETED) {
+            if (!settings.autostartDpi) EngineMemory.setDpiWanted(context, false)
+            if (!settings.autostartTg) EngineMemory.setTgWanted(context, false)
+        }
+
         // Штатное обновление: открываем приложение и возвращаем движки, которые работали.
         if (action == Intent.ACTION_MY_PACKAGE_REPLACED) {
             val update = UpdateState.pending(context)
@@ -53,6 +60,7 @@ class BootReceiver : BroadcastReceiver() {
                     runCatching { TgProxyService.start(context) }
                         .onFailure { Log.w("BootReceiver", "tg после обновления: ${it.message}") }
                 }
+                KeepAlive.ensure(context)
                 return
             }
         }
@@ -73,6 +81,8 @@ class BootReceiver : BroadcastReceiver() {
             runCatching { TgProxyService.start(context) }
                 .onFailure { Log.e("BootReceiver", "tg: ${it.message}") }
         }
+        // Будильники не переживают перезагрузку: восстанавливаем сторож.
+        KeepAlive.ensure(context)
     }
 }
 

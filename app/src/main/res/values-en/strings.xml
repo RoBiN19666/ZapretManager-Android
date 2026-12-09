@@ -5,6 +5,7 @@
     <string name="channel_tunnel">DPI bypass</string>
     <string name="channel_tgproxy">Telegram proxy</string>
     <string name="channel_updates">Updates</string>
+    <string name="channel_alerts">Background services</string>
     <string name="tab_overview">Overview</string>
     <string name="tab_strategies">Strategies</string>
     <string name="tab_proxy">Proxy</string>
@@ -485,12 +486,15 @@
     <string name="notif_confirm_install_long">Confirm the installation in the system dialog. After updating, open Zapret Manager manually — acceleration and the Telegram proxy must be turned on again.</string>
     <string name="notif_installed">Update installed</string>
     <string name="notif_updated_to">Zapret Manager updated to %1$s</string>
+    <string name="notif_bg_stopped_title">Service stopped by the system</string>
+    <string name="notif_bg_stopped_text">%1$s is not running. Tap to start it again and allow background activity.</string>
     <string name="power_unrestricted">unrestricted</string>
     <string name="power_optimized">optimized by the system</string>
+    <string name="power_restricted">background restricted by the system</string>
     <string name="power_hint_xiaomi">HyperOS/MIUI: “Apps → Zapret Manager → Battery saver → No restrictions” and “Activity control → Autostart” (otherwise the system unloads the service).</string>
     <string name="power_hint_huawei">EMUI/HarmonyOS: “Battery → App launch” — enable autostart and uncheck “manage automatically”.</string>
     <string name="power_hint_samsung">One UI: “Battery → Background usage limits” — remove the app from sleeping apps, “Battery → Power saving” — do not restrict.</string>
-    <string name="power_hint_oppo">ColorOS/realme UI: “Battery → App battery management” and “Autostart” (or “Permissions → Autostart”).</string>
+    <string name="power_hint_oppo">ColorOS/realme UI: “Settings → Battery → App battery management → Zapret Manager → Allow background activity”; “Phone Manager → Auto-launch” (or “Settings → Privacy → Autostart”) — allow; lock the card in Recents; disable “App Quick Freeze” and “Sleep apps” for Zapret Manager.</string>
     <string name="power_hint_vivo">FuntouchOS/OriginOS: “Battery → Background power consumption” and “Autostart” in iManager.</string>
     <string name="power_hint_meizu">Flyme: “Security → Permissions → Autostart” and “Battery → Power management”.</string>
     <string name="power_hint_asus">ZenUI: “Battery → Autostart” and “Power manager → Allow in background”.</string>
@@ -530,6 +534,9 @@
     <string name="vpn_all_traffic_sub">Do not use byedpi for regular domains</string>
     <string name="vpn_custom_domains">Custom domains, comma-separated</string>
     <string name="vpn_save_domains">Save domains</string>
+    <string name="vpn_dns">VPN DNS (sing-box)</string>
+    <string name="vpn_dns_hint">1.1.1.1, 8.8.8.8 — tried in order; empty — use system DNS</string>
+    <string name="vpn_dns_save">Save DNS</string>
     <string name="vpn_balance">Balance servers</string>
     <string name="vpn_balance_sub">urltest picks the fastest profile</string>
     <string name="vpn_allow_insecure">Allow insecure TLS</string>

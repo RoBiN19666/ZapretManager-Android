@@ -5,6 +5,7 @@
     <string name="channel_tunnel">Ускорение соединения</string>
     <string name="channel_tgproxy">Telegram-прокси</string>
     <string name="channel_updates">Обновления</string>
+    <string name="channel_alerts">Фоновые сервисы</string>
     <string name="tab_overview">Обзор</string>
     <string name="tab_strategies">Стратегии</string>
     <string name="tab_proxy">Прокси</string>
@@ -485,12 +486,15 @@
     <string name="notif_confirm_install_long">Подтвердите установку в системном окне. После обновления откройте Zapret Manager вручную — ускорение и Telegram-прокси нужно включить заново.</string>
     <string name="notif_installed">Обновление установлено</string>
     <string name="notif_updated_to">Zapret Manager обновлён до %1$s</string>
+    <string name="notif_bg_stopped_title">Сервис остановлен системой</string>
+    <string name="notif_bg_stopped_text">%1$s не работает. Нажмите, чтобы запустить снова и разрешить работу в фоне.</string>
     <string name="power_unrestricted">без ограничений</string>
     <string name="power_optimized">оптимизируется системой</string>
+    <string name="power_restricted">фон ограничен системой</string>
     <string name="power_hint_xiaomi">HyperOS/MIUI: «Приложения → Zapret Manager → Экономия заряда → Без ограничений» и «Контроль активности → Автозапуск» (иначе система выгружает сервис).</string>
     <string name="power_hint_huawei">EMUI/HarmonyOS: «Батарея → Запуск приложений» — включите автозапуск и снимите галочку «управлять автоматически».</string>
     <string name="power_hint_samsung">One UI: «Батарея → Ограничения фоновой активности» — уберите приложение из списка спящих, «Батарея → Режим энергосбережения» — не ограничивать.</string>
-    <string name="power_hint_oppo">ColorOS/realme UI: «Батарея → Энергосбережение для приложений» и «Автозапуск» (или «Разрешения → Автозапуск»).</string>
+    <string name="power_hint_oppo">ColorOS/realme UI: «Настройки → Батарея → Энергосбережение для приложений → Zapret Manager → Разрешить фоновую активность»; «Менеджер телефона → Автозапуск» (или «Настройки → Конфиденциальность → Автозапуск») — разрешить; в «Недавних» закрепите карточку (замок); отключите «Заморозка приложений» (App Quick Freeze) и «Сон приложений» для Zapret Manager.</string>
     <string name="power_hint_vivo">FuntouchOS/OriginOS: «Батарея → Фоновый запуск» и «Автозапуск» в i-менеджере.</string>
     <string name="power_hint_meizu">Flyme: «Безопасность → Разрешения → Автозапуск» и «Батарея → Управление энергией».</string>
     <string name="power_hint_asus">ZenUI: «Батарея → Автозапуск» и «Менеджер питания → Разрешить в фоне».</string>
@@ -530,6 +534,9 @@
     <string name="vpn_all_traffic_sub">Не использовать byedpi для обычных доменов</string>
     <string name="vpn_custom_domains">Свои домены через запятую</string>
     <string name="vpn_save_domains">Сохранить домены</string>
+    <string name="vpn_dns">DNS для VPN (sing-box)</string>
+    <string name="vpn_dns_hint">1.1.1.1, 8.8.8.8 — перебор по порядку; пусто — взять из системного DNS</string>
+    <string name="vpn_dns_save">Сохранить DNS</string>
     <string name="vpn_balance">Балансировать серверы</string>
     <string name="vpn_balance_sub">urltest выбирает самый быстрый из профилей</string>
     <string name="vpn_allow_insecure">Разрешить небезопасный TLS</string>

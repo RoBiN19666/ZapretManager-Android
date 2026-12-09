@@ -13,6 +13,7 @@ import androidx.core.app.ServiceCompat
 import io.github.robin19666.zapretmanager.R
 import io.github.robin19666.zapretmanager.core.EngineMemory
 import io.github.robin19666.zapretmanager.core.EnginePhase
+import io.github.robin19666.zapretmanager.core.KeepAlive
 import io.github.robin19666.zapretmanager.core.LogBus
 import io.github.robin19666.zapretmanager.core.Notifications
 import io.github.robin19666.zapretmanager.core.Settings
@@ -192,6 +193,7 @@ class ByeDpiVpnService : VpnService() {
         stopping = false
         // Запоминаем намерение: если процесс убьют, сервис восстановит туннель.
         EngineMemory.setDpiWanted(this, true)
+        KeepAlive.ensure(this)
         startForegroundSafely("Запуск ускорения соединения…")
         sendState(EnginePhase.STARTING, "Подготовка туннеля")
 
@@ -234,11 +236,14 @@ class ByeDpiVpnService : VpnService() {
             }
             LogBus.i("Ускорение", "Стратегия: $mode → ${argv.joinToString(" ")}")
 
-            val descriptor = establishTunnel(settings) ?: run {
+            // Разрешение проверяем сразу, но tun поднимаем только после того,
+            // как byedpi/sing-box готовы. Иначе все приложения на время их
+            // старта остаются без интернета: маршрут в tun уже есть, а hev
+            // ещё не читает пакеты.
+            if (VpnService.prepare(this) != null) {
                 fail("Android не выдал VPN-разрешение")
                 return
             }
-            tun = descriptor
 
             val result = Native.startByedpi(argv.toTypedArray())
             if (result != 0) {
@@ -290,6 +295,11 @@ class ByeDpiVpnService : VpnService() {
                 appendLine("  port: $tunnelPort")
                 appendLine("  udp: udp")
             }
+            val descriptor = establishTunnel(settings) ?: run {
+                fail("Android не выдал VPN-разрешение")
+                return
+            }
+            tun = descriptor
             val tunnelResult = Native.startTunnel(yaml, descriptor.fd)
             if (tunnelResult != 0) {
                 fail("tun2socks не запустился (код $tunnelResult): ${Native.lastError()}")
@@ -299,6 +309,7 @@ class ByeDpiVpnService : VpnService() {
             updateNotification("Ускорение соединения активен", strategy.title)
             EngineMemory.setStartedAt(this, EngineMemory.KIND_DPI, System.currentTimeMillis())
         sendState(EnginePhase.RUNNING, "Ускорение соединения активен", strategy.title)
+            Notifications.cancelAlert(this)
             LogBus.i("Ускорение", "Туннель поднят, стратегия «${strategy.title}»")
 
             // Контроль живости: если byedpi внезапно завершился — сообщаем наверх.
@@ -419,6 +430,7 @@ class ByeDpiVpnService : VpnService() {
     private fun cleanup() {
         // Остановка штатная (пользователь или ошибка): восстанавливать нечего.
         EngineMemory.setDpiWanted(this, false)
+        KeepAlive.ensure(this)
         runCatching { SmartProxy.stop() }
         runCatching { RemoteVpn.stop() }
         runCatching { Native.stopTunnel() }
@@ -436,6 +448,15 @@ class ByeDpiVpnService : VpnService() {
         }, 350)
     }
 
+    /**
+     * Свайп задачи на ColorOS/realme UI может убить и :native. Короткий
+     * будильник поднимет сервис, если движок всё ещё нужен.
+     */
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        if (!stopping) KeepAlive.scheduleSoon(this)
+        super.onTaskRemoved(rootIntent)
+    }
+
     override fun onRevoke() {
         LogBus.w("Ускорение", "Система отозвала VPN-разрешение")
         stopEngine()
@@ -443,12 +464,14 @@ class ByeDpiVpnService : VpnService() {
     }
 
     override fun onDestroy() {
+        val wasStopping = stopping
         stopping = true
         runCatching { queryReceiver?.let { unregisterReceiver(it) } }
         queryReceiver = null
         // Здесь нельзя ждать потоки: сервис уничтожается, процесс всё равно завершится.
         runCatching { tun?.close() }
         tun = null
+        if (!wasStopping) KeepAlive.scheduleSoon(this)
         super.onDestroy()
     }
 

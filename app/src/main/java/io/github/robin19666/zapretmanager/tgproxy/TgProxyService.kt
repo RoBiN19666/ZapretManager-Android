@@ -19,6 +19,7 @@ import io.github.robin19666.zapretmanager.R
 import io.github.robin19666.zapretmanager.core.CfDomains
 import io.github.robin19666.zapretmanager.core.EngineMemory
 import io.github.robin19666.zapretmanager.core.EnginePhase
+import io.github.robin19666.zapretmanager.core.KeepAlive
 import io.github.robin19666.zapretmanager.core.LogBus
 import io.github.robin19666.zapretmanager.core.Notifications
 import io.github.robin19666.zapretmanager.core.Ports
@@ -279,6 +280,10 @@ class TgProxyService : Service() {
         if (running || !starting.compareAndSet(false, true)) return
         stopping = false
         intentionalStop = false
+        // «Должен работать» ставим сразу: если процесс убьют во время долгого
+        // подбора маршрута, будильник всё равно поднимет сервис.
+        EngineMemory.setTgWanted(this, true)
+        KeepAlive.ensure(this)
         startForegroundSafely("Запуск Telegram-прокси…")
         sendState(EnginePhase.STARTING, "Проверка порта")
         // Маркер сессии: если процесс :tg умрёт аварийно, следующий запуск UI это заметит.
@@ -485,6 +490,9 @@ class TgProxyService : Service() {
         lastPort = port
         // Намерение «прокси должен работать»: система перезапустит сервис после kill.
         EngineMemory.setTgWanted(this, true)
+        // Внешний будильник на случай, если ColorOS/realme UI убьёт процесс
+        // и START_STICKY не сработает.
+        KeepAlive.ensure(this)
         val parsed = TgConfig.parseStatus(statusText)
         val outbound = parsed["outbound"].orEmpty()
         val message = warning ?: buildString {
@@ -499,6 +507,7 @@ class TgProxyService : Service() {
             if (warning == null) "Telegram-прокси активен" else "Telegram-прокси: маршрут не подтверждён",
             "$message · ${TgConfig.routeLabel(route)}",
         )
+        Notifications.cancelAlert(this)
         startPolling(port)
         refreshDomainsInBackground()
         if (warning != null) LogBus.w("Telegram", warning)
@@ -721,6 +730,8 @@ class TgProxyService : Service() {
         intentionalStop = true
         starting.set(false)
         EngineMemory.setTgWanted(this, false)
+        // Если ускорение ещё нужно, будильник остаётся; иначе снимаем.
+        KeepAlive.ensure(this)
         EngineMemory.clearStartedAt(this, EngineMemory.KIND_TG)
         sendState(EnginePhase.STOPPING, "Остановка прокси")
         Thread({
@@ -762,12 +773,23 @@ class TgProxyService : Service() {
         stopping = true
         intentionalStop = true
         EngineMemory.setTgWanted(this, false)
+        KeepAlive.ensure(this)
         clearMarker()
         updateNotification("Telegram-прокси не запущен", message)
         handler.post {
             ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
             stopSelf()
         }
+    }
+
+    /**
+     * Свайп приложения из «Недавних» на ColorOS/MIUI часто убивает и сервис,
+     * несмотря на foreground-уведомление. Ставим короткий будильник, который
+     * поднимет прокси обратно.
+     */
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        if (!intentionalStop) KeepAlive.scheduleSoon(this)
+        super.onTaskRemoved(rootIntent)
     }
 
     override fun onDestroy() {
@@ -792,6 +814,7 @@ class TgProxyService : Service() {
         runCatching { screenReceiver?.let { unregisterReceiver(it) } }
         screenReceiver = null
         runCatching { TgNative.stop() }
+        if (!intentionalStop) KeepAlive.scheduleSoon(this)
         super.onDestroy()
     }
 

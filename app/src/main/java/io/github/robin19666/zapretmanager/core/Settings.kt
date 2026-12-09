@@ -41,6 +41,8 @@ data class AppSettings(
     /** CSV дополнительных доменов для remote VPN. */
     val remoteVpnDomains: String = "",
     val remoteVpnAllowInsecure: Boolean = false,
+    /** CSV DNS-серверов именно для sing-box (failover через локальный форвардер). */
+    val remoteVpnDns: String = "",
     val autostartDpi: Boolean = false,
     val autostartTg: Boolean = false,
     val vpnIpv6: Boolean = false,
@@ -142,6 +144,7 @@ object Settings {
             remoteVpnServices = prefs.getString("remoteVpnServices", d.remoteVpnServices) ?: d.remoteVpnServices,
             remoteVpnDomains = prefs.getString("remoteVpnDomains", d.remoteVpnDomains) ?: d.remoteVpnDomains,
             remoteVpnAllowInsecure = prefs.getBoolean("remoteVpnAllowInsecure", d.remoteVpnAllowInsecure),
+            remoteVpnDns = prefs.getString("remoteVpnDns", d.remoteVpnDns) ?: d.remoteVpnDns,
             autostartDpi = prefs.getBoolean("autostartDpi", d.autostartDpi),
             autostartTg = prefs.getBoolean("autostartTg", d.autostartTg),
             vpnIpv6 = prefs.getBoolean("vpnIpv6", d.vpnIpv6),
@@ -230,6 +233,7 @@ object Settings {
             .putString("remoteVpnServices", s.remoteVpnServices)
             .putString("remoteVpnDomains", s.remoteVpnDomains)
             .putBoolean("remoteVpnAllowInsecure", s.remoteVpnAllowInsecure)
+            .putString("remoteVpnDns", s.remoteVpnDns)
             .putBoolean("autostartTg", s.autostartTg)
             .putString("themeMode", s.themeMode)
             .putBoolean("themeDark", s.themeMode == "dark")

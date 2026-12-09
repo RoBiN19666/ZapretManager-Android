@@ -9,6 +9,7 @@ import java.io.DataOutputStream
 import java.io.File
 import java.net.DatagramPacket
 import java.net.DatagramSocket
+import java.net.Inet4Address
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.Socket
@@ -24,8 +25,11 @@ object RemoteVpn {
     private const val BINARY = "libsingbox.so"
     private const val CONFIG_DIR = "remote-vpn"
     private const val REMOTE_PROBE_TARGET = "www.gstatic.com:443"
+    private const val RESOLVE_TIMEOUT_MS = 3_000L
     private var process: Process? = null
     private var logThread: Thread? = null
+    @Volatile
+    private var dnsForwarder: DnsForwarder? = null
 
     /** Фактический порт текущего sing-box. Меняется при каждом старте. */
     @Volatile
@@ -37,30 +41,179 @@ object RemoteVpn {
 
     fun startFromSettings(context: Context, settings: AppSettings): Boolean {
         if (!settings.remoteVpnEnabled) return false
+        // Старый процесс/форвардер не должны пережить перезапуск.
+        stop()
         val profiles = RemoteVpnStore.profiles(settings.remoteVpnProfiles)
         if (profiles.isEmpty()) {
             LogBus.w("VPN", "Remote VPN включён, но профилей нет")
             return false
         }
-        val port = Ports.freePort()
-        val config = SingBoxConfig.build(context, settings, profiles, listenPort = port) ?: return false
-        return start(
+        val resolved = resolveServers(profilesToResolve(settings, profiles, autoUsesAll = true))
+        val dnsPort = startDnsForwarder(settings)
+
+        // 1. Короткоживущий remote-only процесс: проверяем сервер в любом режиме,
+        //    не оставляя в рабочем конфиге постоянный probe-listener.
+        val probePort = Ports.freePort()
+        val probeConfig = SingBoxConfig.buildRemoteOnly(
             context,
-            config,
+            settings,
+            profiles,
+            listenPort = probePort,
+            dnsPort = dnsPort,
+            resolvedServers = resolved,
+        ) ?: run {
+            stop()
+            return false
+        }
+        if (!start(context, probeConfig, listenPort = probePort, probeRemote = true)) {
+            stop()
+            return false
+        }
+        stopProcess()
+
+        // 2. Рабочий конфиг — уже без probe-инбаунда.
+        val port = Ports.freePort()
+        val config = SingBoxConfig.build(
+            context,
+            settings,
+            profiles,
             listenPort = port,
-            // DNS/UDP не должен валить весь VPN: DNS маршрутизируется через byedpi.
-            // Проверяем только TCP-путь до remote.
-            probeRemote = settings.remoteVpnAllTraffic,
-        )
+            dnsPort = dnsPort,
+            resolvedServers = resolved,
+        ) ?: run {
+            stop()
+            return false
+        }
+        val started = start(context, config, listenPort = port)
+        if (!started) stop()
+        return started
     }
 
     fun startRemoteOnly(context: Context, settings: AppSettings): Boolean {
         if (!settings.remoteVpnEnabled) return false
+        stop()
         val profiles = RemoteVpnStore.profiles(settings.remoteVpnProfiles)
         if (profiles.isEmpty()) return false
+        val resolved = resolveServers(profilesToResolve(settings, profiles, autoUsesAll = false))
+        val dnsPort = startDnsForwarder(settings)
+
+        val probePort = Ports.freePort()
+        val probeConfig = SingBoxConfig.buildRemoteOnly(
+            context,
+            settings,
+            profiles,
+            listenPort = probePort,
+            dnsPort = dnsPort,
+            resolvedServers = resolved,
+        ) ?: run {
+            stop()
+            return false
+        }
+        if (!start(context, probeConfig, listenPort = probePort, probeRemote = true)) {
+            stop()
+            return false
+        }
+        stopProcess()
+
         val port = Ports.freePort()
-        val config = SingBoxConfig.buildRemoteOnly(context, settings, profiles, listenPort = port) ?: return false
-        return start(context, config, listenPort = port, probeRemote = true)
+        val config = SingBoxConfig.buildRemoteOnly(
+            context,
+            settings,
+            profiles,
+            listenPort = port,
+            dnsPort = dnsPort,
+            resolvedServers = resolved,
+        ) ?: run {
+            stop()
+            return false
+        }
+        val started = start(context, config, listenPort = port)
+        if (!started) stop()
+        return started
+    }
+
+    /**
+     * Поднимает локальный DNS-форвардер с failover. Возвращает его порт или 0,
+     * если поднять не удалось — тогда конфиг использует прежний DoH через byedpi.
+     */
+    private fun startDnsForwarder(settings: AppSettings): Int {
+        stopDnsForwarder()
+        val upstreams = DnsForwarder.upstreams(settings.remoteVpnDns, settings.vpnDns)
+        val forwarder = runCatching { DnsForwarder(upstreams).also { it.start() } }.getOrNull()
+        if (forwarder == null) {
+            LogBus.w("VPN", "DNS-форвардер не запустился — остаётся DoH через byedpi")
+            return 0
+        }
+        dnsForwarder = forwarder
+        LogBus.i(
+            "VPN",
+            "DNS-форвардер 127.0.0.1:${forwarder.port}, upstream'ы: " +
+                upstreams.joinToString { it.address?.hostAddress ?: it.hostString },
+        )
+        return forwarder.port
+    }
+
+    private fun stopDnsForwarder() {
+        dnsForwarder?.stop()
+        dnsForwarder = null
+    }
+
+    /**
+     * Какие профили действительно могут быть выбраны в текущем режиме.
+     *
+     * В AUTO и balance sing-box сам перебирает все outbound'ы, поэтому адреса
+     * нужны всем. В обычном selector'е используется только активный профиль —
+     * не тратим секунды на мёртвые серверы из подписки.
+     */
+    private fun profilesToResolve(
+        settings: AppSettings,
+        profiles: List<RemoteVpnProfile>,
+        autoUsesAll: Boolean,
+    ): List<RemoteVpnProfile> {
+        val usable = profiles.filter { it.supportedBySingBox }
+        if (usable.isEmpty()) return emptyList()
+        val all = settings.remoteVpnBalance ||
+            (autoUsesAll && settings.remoteVpnAuto && !settings.remoteVpnAllTraffic)
+        if (all) return usable
+        val active = usable.firstOrNull { it.id == settings.remoteVpnActiveId } ?: usable.first()
+        return listOf(active)
+    }
+
+    /**
+     * Заранее разрешает домены серверов через системный резолвер Android.
+     *
+     * sing-box запущен как обычный Go-бинарник (CGO выключен), поэтому на
+     * Android его собственный резолвер не работает: /etc/resolv.conf недоступен,
+     * и запрос уходит на 127.0.0.1/::1:53. Здесь используется netd, то есть тот
+     * же путь, которым приложение качает подписку. В конфиг попадает IP, а
+     * исходное имя остаётся в SNI (`server_name`), поэтому TLS/Reality не ломаются.
+     */
+    private fun resolveServers(profiles: List<RemoteVpnProfile>): Map<String, String> {
+        val hosts = profiles
+            .map { SingBoxConfig.normalizeServerHost(it.server) }
+            .filter { it.isNotBlank() && !SingBoxConfig.isNumericHost(it) }
+            .distinct()
+        if (hosts.isEmpty()) return emptyMap()
+        val resolved = java.util.concurrent.ConcurrentHashMap<String, String>()
+        val workers = hosts.map { host ->
+            Thread({
+                runCatching {
+                    val addresses = InetAddress.getAllByName(host)
+                    val best = addresses.firstOrNull { it is Inet4Address } ?: addresses.firstOrNull()
+                    val address = best?.hostAddress.orEmpty()
+                    if (address.isNotBlank()) resolved[host] = address
+                }.onFailure { LogBus.w("VPN", "DNS $host: ${it.message}") }
+            }, "zm-vpn-resolve").apply {
+                isDaemon = true
+                start()
+            }
+        }
+        val deadline = System.currentTimeMillis() + RESOLVE_TIMEOUT_MS
+        workers.forEach { worker ->
+            val left = deadline - System.currentTimeMillis()
+            if (left > 0) runCatching { worker.join(left) }
+        }
+        return resolved
     }
 
     fun start(
@@ -70,7 +223,7 @@ object RemoteVpn {
         probeRemote: Boolean = false,
         probeDns: Boolean = false,
     ): Boolean {
-        stop()
+        stopProcess()
         this.listenPort = listenPort
         savePort(context, listenPort)
         val binary = binary(context) ?: run {
@@ -121,16 +274,16 @@ object RemoteVpn {
                         LogBus.e("VPN", "VPN поднялся, но ни один тестовый TCP-хост через него не проходит")
                         saveError(
                             context,
-                            "TCP-проверка через $REMOTE_PROBE_TARGET не прошла" +
+                            "TCP-проверка remote через $REMOTE_PROBE_TARGET не прошла" +
                                 if (output.isNotBlank()) "\nsing-box:\n${output.toString().take(900)}" else "",
                         )
-                        stop()
+                        stopProcess()
                         return@runCatching false
                     }
                     if (probeDns && !probeUdpDns()) {
                         LogBus.e("VPN", "VPN поднялся, но DNS/UDP через него не проходит")
                         saveError(context, "DNS/UDP-проверка через VPN не прошла")
-                        stop()
+                        stopProcess()
                         return@runCatching false
                     }
                     saveError(context, "")
@@ -146,12 +299,12 @@ object RemoteVpn {
                 context,
                 "$reason" + if (output.isNotBlank()) "\n${output.toString().take(900)}" else "",
             )
-            stop()
+            stopProcess()
             false
         }.getOrElse {
             LogBus.e("VPN", "Ошибка запуска sing-box: ${it.javaClass.simpleName}: ${it.message}")
             saveError(context, "${it.javaClass.simpleName}: ${it.message}")
-            stop()
+            stopProcess()
             false
         }
     }
@@ -159,7 +312,14 @@ object RemoteVpn {
     fun isRunning(): Boolean =
         process?.isAlive == true && Ports.isListening(listenPort)
 
+    /** Останавливает и sing-box, и DNS-форвардер (полная остановка VPN). */
     fun stop() {
+        stopProcess()
+        stopDnsForwarder()
+    }
+
+    /** Останавливает только процесс sing-box; форвардер переживает probe-фазу. */
+    private fun stopProcess() {
         val p = process
         process = null
         if (p != null) {
@@ -170,17 +330,17 @@ object RemoteVpn {
         logThread = null
     }
 
-    /**
-     * Диагностика для экрана: проверяет, что бинарник вообще запускается и что
-     * сгенерированный конфиг проходит `sing-box check`. Секреты не печатаются.
-     */
-    private fun probeRemoteTargets(): Boolean =
-        listOf(
+    private fun probeRemoteTargets(socksPort: Int = listenPort): Boolean {
+        val deadline = System.currentTimeMillis() + 12_000
+        return listOf(
             "www.gstatic.com",
             "www.cloudflare.com",
             "example.com",
             "1.1.1.1",
-        ).any { probeSocks(it, 443) }
+        ).any { target ->
+            System.currentTimeMillis() < deadline && probeSocks(target, 443, socksPort)
+        }
+    }
 
     private fun profileSummary(settings: AppSettings): String {
         val profiles = RemoteVpnStore.profiles(settings.remoteVpnProfiles)
@@ -268,10 +428,15 @@ object RemoteVpn {
             0x00, 0x01, 0x00, 0x01,
         )
         val packet = ByteArray(10 + query.size)
+        // SOCKS5 UDP header: RSV(2) | FRAG(0) | ATYP(1) | 1.1.1.1 | port 53.
+        packet[0] = 0
+        packet[1] = 0
+        packet[2] = 0
         packet[3] = 1
         packet[4] = 1
         packet[5] = 1
         packet[6] = 1
+        packet[7] = 1
         packet[8] = 0
         packet[9] = 53
         query.copyInto(packet, 10)
@@ -281,7 +446,11 @@ object RemoteVpn {
             udp.send(DatagramPacket(packet, packet.size, InetSocketAddress(relayHost, relayPort)))
             val response = DatagramPacket(ByteArray(2_048), 2_048)
             udp.receive(response)
-            response.length > 12
+            val data = response.data
+            response.length > 12 &&
+                data[0] == 0x12.toByte() &&
+                data[1] == 0x34.toByte() &&
+                (data[2].toInt() and 0x80) != 0
         } finally {
             runCatching { udp.close() }
             runCatching { control.close() }
@@ -316,23 +485,37 @@ object RemoteVpn {
 
     fun diagnostics(context: Context, settings: AppSettings): String {
         listenPort = currentPort(context)
+        val profiles = RemoteVpnStore.profiles(settings.remoteVpnProfiles)
         val binary = File(context.applicationInfo.nativeLibraryDir, BINARY)
         val report = StringBuilder()
         report.appendLine("Файл: ${binary.absolutePath}")
         report.appendLine("Существует: ${binary.isFile}, размер: ${binary.length()}")
         report.appendLine("Исполняемый: ${binary.canExecute()}")
-        report.appendLine("Порт ${listenPort}: ${Ports.isListening(listenPort)}")
+        report.appendLine("Порт ${listenPort} (последний запуск): ${Ports.isListening(listenPort)}")
         report.appendLine(profileSummary(settings))
+        val active = profiles.filter { it.supportedBySingBox }
+            .firstOrNull { it.id == settings.remoteVpnActiveId }
+            ?: profiles.firstOrNull { it.supportedBySingBox }
+        if (active != null) {
+            val host = SingBoxConfig.normalizeServerHost(active.server)
+            if (!SingBoxConfig.isNumericHost(host)) {
+                val ip = resolveServers(listOf(active))[host]
+                report.appendLine("DNS $host: ${ip ?: "не разрешается"}")
+            }
+        }
         report.appendLine("TCP через byedpi 1080: ${probeSocks("www.gstatic.com", 443, 1080)}")
         val lastError = readError(context)
         if (lastError.isNotBlank()) report.appendLine("Последняя ошибка: ${lastError.take(700)}")
         report.appendLine("TCP напрямую: ${probeDirect("1.1.1.1", 443)}")
-        report.appendLine("TCP через $listenPort: ${probeRemoteTargets()}")
+        report.appendLine("TCP через $listenPort (по правилам): ${probeRemoteTargets()}")
         report.appendLine("DNS/UDP через $listenPort: ${probeUdpDns()}")
         if (!binary.isFile) return report.toString()
         report.appendLine("--- sing-box version ---")
-        report.appendLine(runCommand(binary.absolutePath, "version"))
-        val profiles = RemoteVpnStore.profiles(settings.remoteVpnProfiles)
+        val version = runCommand(binary.absolutePath, "version")
+        report.appendLine(version)
+        if (version.contains("version unknown")) {
+            report.appendLine("(собрано без -ldflags версии; смотрите Revision выше)")
+        }
         if (profiles.isEmpty()) {
             report.appendLine("--- профилей нет ---")
             return report.toString()

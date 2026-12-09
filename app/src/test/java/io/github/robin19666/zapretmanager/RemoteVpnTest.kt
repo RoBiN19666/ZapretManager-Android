@@ -272,4 +272,260 @@ class RemoteVpnTest {
             .first { it.optString("outbound") == "auto-youtube" }
         assertEquals("auto-youtube", rule.getString("outbound"))
     }
+
+    @Test
+    fun configHasBootstrapDnsSoSingBoxCanResolveServerDomains() {
+        val profile = RemoteVpnProfile(
+            id = "p1",
+            name = "Test",
+            protocol = "vless",
+            server = "nh2.example.com",
+            port = 443,
+            uuid = "123e4567-e89b-12d3-a456-426614174000",
+            tls = true,
+            sni = "music.example.com",
+        )
+        val settings = AppSettings(
+            remoteVpnEnabled = true,
+            remoteVpnServices = "YouTube",
+            remoteVpnActiveId = "p1",
+            remoteVpnAuto = false,
+            vpnDns = "8.8.8.8",
+        )
+        val root = JSONObject(SingBoxConfig.build(context, settings, listOf(profile))!!)
+        val dns = root.getJSONObject("dns")
+        assertEquals("prefer_ipv4", dns.getString("strategy"))
+        val server = dns.getJSONArray("servers").getJSONObject(0)
+        assertEquals("https", server.getString("type"))
+        assertEquals("8.8.8.8", server.getString("server"))
+        assertEquals("byedpi", server.getString("detour"))
+        assertEquals("dns-bootstrap", root.getJSONObject("route").getString("default_domain_resolver"))
+    }
+
+    @Test
+    fun remoteOnlyConfigAlsoHasDnsAndByedpiForItsDetour() {
+        val profile = RemoteVpnProfile(
+            id = "p1",
+            name = "Test",
+            protocol = "vless",
+            server = "nh2.example.com",
+            port = 443,
+            uuid = "123e4567-e89b-12d3-a456-426614174000",
+            tls = true,
+            sni = "music.example.com",
+        )
+        val settings = AppSettings(remoteVpnEnabled = true, remoteVpnActiveId = "p1")
+        val root = JSONObject(SingBoxConfig.buildRemoteOnly(context, settings, listOf(profile))!!)
+        assertEquals("proxy", root.getJSONObject("route").getString("final"))
+        assertEquals("dns-bootstrap", root.getJSONObject("route").getString("default_domain_resolver"))
+        val outbounds = root.getJSONArray("outbounds")
+        val tags = (0 until outbounds.length()).map { outbounds.getJSONObject(it).getString("tag") }
+        assertTrue(tags.contains("byedpi"))
+        assertTrue(tags.contains("remote-p1"))
+        assertEquals(
+            "byedpi",
+            root.getJSONObject("dns").getJSONArray("servers").getJSONObject(0).getString("detour"),
+        )
+    }
+
+    @Test
+    fun resolvedServerAddressKeepsOriginalNameForTlsSni() {
+        val profile = RemoteVpnProfile(
+            id = "vm",
+            name = "VM",
+            protocol = "vmess",
+            server = "vm.example.com",
+            port = 443,
+            uuid = "123e4567-e89b-12d3-a456-426614174000",
+            tls = true,
+            sni = "",
+            transport = "ws",
+        )
+        val settings = AppSettings(
+            remoteVpnEnabled = true,
+            remoteVpnActiveId = "vm",
+            remoteVpnAuto = false,
+        )
+        val root = JSONObject(
+            SingBoxConfig.build(
+                context,
+                settings,
+                listOf(profile),
+                resolvedServers = mapOf("vm.example.com" to "203.0.113.7"),
+            )!!,
+        )
+        val outbounds = root.getJSONArray("outbounds")
+        val remote = (0 until outbounds.length())
+            .map { outbounds.getJSONObject(it) }
+            .first { it.optString("tag") == "remote-vm" }
+        assertEquals("203.0.113.7", remote.getString("server"))
+        assertEquals("vm.example.com", remote.getJSONObject("tls").getString("server_name"))
+    }
+
+    @Test
+    fun ipv6ServerLiteralLosesUriBrackets() {
+        val profile = RemoteVpnProfile(
+            id = "v6",
+            name = "IPv6",
+            protocol = "trojan",
+            server = "[2001:db8::1]",
+            port = 443,
+            password = "secret",
+            tls = true,
+            sni = "example.com",
+        )
+        val settings = AppSettings(
+            remoteVpnEnabled = true,
+            remoteVpnActiveId = "v6",
+            remoteVpnAuto = false,
+        )
+        val root = JSONObject(SingBoxConfig.build(context, settings, listOf(profile))!!)
+        val outbounds = root.getJSONArray("outbounds")
+        val remote = (0 until outbounds.length())
+            .map { outbounds.getJSONObject(it) }
+            .first { it.optString("tag") == "remote-v6" }
+        assertEquals("2001:db8::1", remote.getString("server"))
+    }
+
+    @Test
+    fun plainWebSocketKeepsTransportWithoutTls() {
+        val profile = RemoteVpnProfile(
+            id = "plainws",
+            name = "Plain WS",
+            protocol = "vmess",
+            server = "example.com",
+            port = 80,
+            uuid = "123e4567-e89b-12d3-a456-426614174000",
+            tls = false,
+            transport = "ws",
+            path = "/ws",
+            host = "cdn.example.com",
+        )
+        val settings = AppSettings(
+            remoteVpnEnabled = true,
+            remoteVpnActiveId = "plainws",
+            remoteVpnAuto = false,
+        )
+        val root = JSONObject(SingBoxConfig.build(context, settings, listOf(profile))!!)
+        val outbounds = root.getJSONArray("outbounds")
+        val remote = (0 until outbounds.length())
+            .map { outbounds.getJSONObject(it) }
+            .first { it.optString("tag") == "remote-plainws" }
+        assertEquals("ws", remote.getJSONObject("transport").getString("type"))
+        assertTrue(!remote.has("tls"))
+    }
+
+    @Test
+    fun rawTransportAliasBecomesPlainTcp() {
+        val profile = RemoteVpnProfile(
+            id = "raw",
+            name = "Raw",
+            protocol = "vless",
+            server = "example.com",
+            port = 443,
+            uuid = "123e4567-e89b-12d3-a456-426614174000",
+            tls = true,
+            sni = "example.com",
+            transport = "raw",
+        )
+        assertTrue(profile.supportedBySingBox)
+        val settings = AppSettings(
+            remoteVpnEnabled = true,
+            remoteVpnActiveId = "raw",
+            remoteVpnAuto = false,
+        )
+        val root = JSONObject(SingBoxConfig.build(context, settings, listOf(profile))!!)
+        val outbounds = root.getJSONArray("outbounds")
+        val remote = (0 until outbounds.length())
+            .map { outbounds.getJSONObject(it) }
+            .first { it.optString("tag") == "remote-raw" }
+        assertTrue(!remote.has("transport"))
+    }
+
+    @Test
+    fun unknownTransportProfileIsSkippedWithoutBreakingConfig() {
+        val broken = RemoteVpnProfile(
+            id = "split",
+            name = "SplitHTTP",
+            protocol = "vless",
+            server = "example.com",
+            port = 443,
+            uuid = "123e4567-e89b-12d3-a456-426614174000",
+            tls = true,
+            transport = "splithttp",
+        )
+        assertTrue(!broken.supportedBySingBox)
+        val settings = AppSettings(remoteVpnEnabled = true, remoteVpnAuto = false)
+        assertEquals(null, SingBoxConfig.build(context, settings, listOf(broken)))
+    }
+
+    @Test
+    fun dnsForSingBoxUsesLocalForwarderInsteadOfSingleDoH() {
+        val profile = RemoteVpnProfile(
+            id = "p1",
+            name = "Test",
+            protocol = "vless",
+            server = "example.com",
+            port = 443,
+            uuid = "123e4567-e89b-12d3-a456-426614174000",
+            tls = true,
+            sni = "example.com",
+        )
+        val settings = AppSettings(
+            remoteVpnEnabled = true,
+            remoteVpnActiveId = "p1",
+            remoteVpnAuto = false,
+        )
+        val root = JSONObject(
+            SingBoxConfig.build(context, settings, listOf(profile), listenPort = 2081, dnsPort = 5353)!!,
+        )
+        val dns = root.getJSONObject("dns").getJSONArray("servers").getJSONObject(0)
+        assertEquals("udp", dns.getString("type"))
+        assertEquals("127.0.0.1", dns.getString("server"))
+        assertEquals(5353, dns.getInt("server_port"))
+        assertTrue(!dns.has("detour"))
+        val inbounds = root.getJSONArray("inbounds")
+        assertTrue(
+            (0 until inbounds.length())
+                .none { inbounds.getJSONObject(it).optString("tag") == "probe" },
+        )
+    }
+
+    @Test
+    fun dnsFailoverUpstreamsAreParsedDeduplicatedAndHaveDefaults() {
+        val upstreams = io.github.robin19666.zapretmanager.remote.DnsForwarder.upstreams(
+            "1.1.1.1, 8.8.8.8:5353, 1.1.1.1",
+            "",
+        )
+        assertEquals(2, upstreams.size)
+        assertEquals("1.1.1.1", upstreams[0].address?.hostAddress)
+        assertEquals(53, upstreams[0].port)
+        assertEquals("8.8.8.8", upstreams[1].address?.hostAddress)
+        assertEquals(5353, upstreams[1].port)
+
+        val defaults = io.github.robin19666.zapretmanager.remote.DnsForwarder.upstreams("", "")
+        assertTrue(defaults.size >= 2)
+    }
+
+    @Test
+    fun profileAllowInsecureFromLinkIsHonored() {
+        val profile = RemoteVpnProfile(
+            id = "selfsigned",
+            name = "Self-signed",
+            protocol = "trojan",
+            server = "example.com",
+            port = 443,
+            password = "secret",
+            tls = true,
+            sni = "example.com",
+            allowInsecure = true,
+        )
+        val settings = AppSettings(remoteVpnEnabled = true, remoteVpnActiveId = "selfsigned", remoteVpnAuto = false)
+        val root = JSONObject(SingBoxConfig.build(context, settings, listOf(profile))!!)
+        val outbounds = root.getJSONArray("outbounds")
+        val remote = (0 until outbounds.length())
+            .map { outbounds.getJSONObject(it) }
+            .first { it.optString("tag") == "remote-selfsigned" }
+        assertTrue(remote.getJSONObject("tls").getBoolean("insecure"))
+    }
 }

@@ -1,6 +1,7 @@
 package io.github.robin19666.zapretmanager.core
 
 import android.content.Context
+import java.io.File
 
 /**
  * Память о том, должны ли движки работать.
@@ -17,6 +18,7 @@ object EngineMemory {
     const val KIND_TG = "tg"
 
     private const val PREFS = "zm_engine_state"
+    private const val FLAG_DIR = "engine"
     private const val KEY_DPI_WANTED = "dpi_wanted"
     private const val KEY_TG_WANTED = "tg_wanted"
     private const val KEY_RESTARTS = "restarts_"
@@ -30,11 +32,42 @@ private const val KEY_SCHEDULE_PAUSED = "schedule_paused"
     private fun prefs(context: Context) = context.applicationContext
         .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    fun setDpiWanted(context: Context, wanted: Boolean) {
-        prefs(context).edit().putBoolean(KEY_DPI_WANTED, wanted).commit()
+    /**
+     * Флаги «движок должен работать» дополнительно лежат в файле.
+     *
+     * SharedPreferences кешируется на процесс: :tg/:native пишут флаг, а main
+     * процесс (будильник KeepAlive) может продолжать видеть старое значение.
+     * Файл читается каждый раз заново, поэтому после убийства процесса
+     * восстановление не зависит от кеша.
+     */
+    private fun flagFile(context: Context, name: String): File =
+        File(File(context.applicationContext.filesDir, FLAG_DIR), name)
+
+    private fun writeFlag(context: Context, name: String, wanted: Boolean) {
+        runCatching {
+            val file = flagFile(context, name)
+            file.parentFile?.mkdirs()
+            file.writeText(if (wanted) "1" else "0")
+        }
     }
 
-    fun dpiWanted(context: Context): Boolean = prefs(context).getBoolean(KEY_DPI_WANTED, false)
+    private fun readFlag(context: Context, name: String): Boolean? = runCatching {
+        val file = flagFile(context, name)
+        if (!file.isFile) return@runCatching null
+        when (file.readText().trim()) {
+            "1" -> true
+            "0" -> false
+            else -> null
+        }
+    }.getOrNull()
+
+    fun setDpiWanted(context: Context, wanted: Boolean) {
+        prefs(context).edit().putBoolean(KEY_DPI_WANTED, wanted).commit()
+        writeFlag(context, "dpi_wanted", wanted)
+    }
+
+    fun dpiWanted(context: Context): Boolean =
+        readFlag(context, "dpi_wanted") ?: prefs(context).getBoolean(KEY_DPI_WANTED, false)
 
 /**
  * Время фактического запуска движка. Живёт в настройках, потому что состояние в
@@ -54,6 +87,7 @@ fun clearStartedAt(context: Context, kind: String) {
 
     fun setTgWanted(context: Context, wanted: Boolean) {
         prefs(context).edit().putBoolean(KEY_TG_WANTED, wanted).commit()
+        writeFlag(context, "tg_wanted", wanted)
     }
 
 /** true, если движок выключило расписание (а не пользователь). */
@@ -63,7 +97,8 @@ fun setSchedulePaused(context: Context, paused: Boolean) {
 
 fun schedulePaused(context: Context): Boolean = prefs(context).getBoolean(KEY_SCHEDULE_PAUSED, false)
 
-    fun tgWanted(context: Context): Boolean = prefs(context).getBoolean(KEY_TG_WANTED, false)
+    fun tgWanted(context: Context): Boolean =
+        readFlag(context, "tg_wanted") ?: prefs(context).getBoolean(KEY_TG_WANTED, false)
 
     /**
      * Разрешает ещё один автоперезапуск: не больше [MAX_RESTARTS] за [WINDOW_MS].

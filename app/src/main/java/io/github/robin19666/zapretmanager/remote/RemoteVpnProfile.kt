@@ -42,11 +42,19 @@ data class RemoteVpnProfile(
     val summary: String get() = "$protocol · $server:$port"
 
     /**
-     * sing-box 1.14 не умеет XHTTP/KCP-транспорты Xray. Если такой профиль
-     * попадёт в outbounds, sing-box не запустится целиком — поэтому фильтруем.
+     * sing-box 1.14 не умеет XHTTP/KCP-транспорты Xray и не знает «raw»/«gun»
+     * (это псевдонимы tcp/grpc). Один такой профиль в подписке ломал весь
+     * конфиг: `sing-box check` падал, и VPN не поднимался ни для одного сервера.
+     * Поэтому в outbounds попадают только заведомо известные транспорты, а
+     * псевдонимы нормализуются в [transportType].
      */
     val supportedBySingBox: Boolean
-        get() = transport.lowercase() !in setOf("xhttp", "splithttp", "kcp", "mkcp")
+        get() {
+            val kind = transportType(this)
+            if (kind !in SUPPORTED_TRANSPORTS) return false
+            if (kind == "quic" && !tls) return false
+            return true
+        }
 
     fun toJson(): JSONObject = JSONObject().apply {
         put("id", id)
@@ -76,6 +84,17 @@ data class RemoteVpnProfile(
     }
 
     companion object {
+        private val SUPPORTED_TRANSPORTS = setOf("tcp", "ws", "grpc", "http", "httpupgrade", "quic")
+
+        /** Приводит псевдонимы Xray к именам транспортов sing-box. */
+        fun transportType(profile: RemoteVpnProfile): String =
+            when (val raw = profile.transport.trim().lowercase()) {
+                "", "tcp", "raw", "none" -> "tcp"
+                "websocket" -> "ws"
+                "gun" -> "grpc"
+                else -> raw
+            }
+
         fun fromJson(json: JSONObject): RemoteVpnProfile? {
             val protocol = json.optString("protocol")
             val server = json.optString("server")

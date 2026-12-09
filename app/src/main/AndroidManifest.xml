@@ -12,6 +12,11 @@
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Прямой запрос «не оптимизировать батарею»: без него Android 12+ может
+         запретить старт foreground-сервиса из фонового будильника. -->
+    <uses-permission
+        android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"
+        tools:ignore="BatteryLife" />
     <!-- Для SSID на Android 12+ нужны оба разрешения; без COARSE система
          не даёт точное местоположение, и имя Wi-Fi остаётся скрытым. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
@@ -50,6 +55,7 @@
             android:name=".byedpi.ByeDpiVpnService"
             android:exported="false"
             android:process=":native"
+            android:stopWithTask="false"
             android:permission="android.permission.BIND_VPN_SERVICE"
             android:foregroundServiceType="specialUse">
             <intent-filter>
@@ -64,6 +70,7 @@
             android:name=".tgproxy.TgProxyService"
             android:exported="false"
             android:process=":tg"
+            android:stopWithTask="false"
             android:foregroundServiceType="specialUse">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
@@ -93,6 +100,13 @@
 
         <receiver
             android:name=".core.InstallResultReceiver"
+            android:enabled="true"
+            android:exported="false" />
+
+        <!-- Будильник «сервис должен работать»: поднимает движок после того,
+             как ColorOS/realme UI/HyperOS выгрузили процесс. -->
+        <receiver
+            android:name=".core.KeepAliveReceiver"
             android:enabled="true"
             android:exported="false" />
 

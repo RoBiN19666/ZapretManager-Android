@@ -254,6 +254,7 @@ object Backup {
         put("remoteVpnServices", s.remoteVpnServices)
         put("remoteVpnDomains", s.remoteVpnDomains)
         put("remoteVpnAllowInsecure", s.remoteVpnAllowInsecure)
+        put("remoteVpnDns", s.remoteVpnDns)
         put("autostartDpi", s.autostartDpi)
         put("autostartTg", s.autostartTg)
         put("autostartOnLaunch", s.autostartOnLaunch)
@@ -316,6 +317,7 @@ object Backup {
             remoteVpnServices = str("remoteVpnServices", fallback.remoteVpnServices),
             remoteVpnDomains = str("remoteVpnDomains", fallback.remoteVpnDomains),
             remoteVpnAllowInsecure = bool("remoteVpnAllowInsecure", fallback.remoteVpnAllowInsecure),
+            remoteVpnDns = str("remoteVpnDns", fallback.remoteVpnDns),
             autostartDpi = bool("autostartDpi", fallback.autostartDpi),
             autostartTg = bool("autostartTg", fallback.autostartTg),
             vpnIpv6 = bool("vpnIpv6", fallback.vpnIpv6),

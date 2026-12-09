@@ -119,6 +119,23 @@ object Diagnostics {
             fixLabel = if (ignoringBattery) "" else "Разрешить",
         )
 
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            val backgroundRestricted = Power.isBackgroundRestricted(context)
+            result += DiagnosticCheck(
+                id = "background_restricted",
+                group = "Разрешения",
+                title = "Фоновая активность",
+                detail = if (backgroundRestricted) {
+                    "запрещена системой — сервисы будут останавливаться даже с уведомлением"
+                } else {
+                    "не ограничена"
+                },
+                status = if (backgroundRestricted) CheckStatus.WARN else CheckStatus.OK,
+                fix = if (backgroundRestricted) DiagnosticFix.BATTERY else DiagnosticFix.NONE,
+                fixLabel = if (backgroundRestricted) "Разрешить" else "",
+            )
+        }
+
         // На прошивках Xiaomi/Huawei/Samsung/OPPO/vivo/Meizu есть отдельный
         // менеджер автозапуска: без него систему выгружает сервис даже при
         // «Без ограничений» в батарее.

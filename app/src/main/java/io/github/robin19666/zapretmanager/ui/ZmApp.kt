@@ -15,12 +15,15 @@ import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsTopHeight
@@ -131,7 +134,10 @@ fun ZmApp(vm: ZmViewModel) {
 
     // Диалог энергосбережения: без него система усыпляет сервисы туннеля.
     var showPowerDialog by rememberSaveable {
-        mutableStateOf(!Power.isIgnoring(context) && !settings.powerPromptShown)
+        mutableStateOf(
+            (!Power.isIgnoring(context) || Power.isBackgroundRestricted(context)) &&
+                !settings.powerPromptShown,
+        )
     }
     if (showPowerDialog) {
         AlertDialog(
@@ -141,7 +147,11 @@ fun ZmApp(vm: ZmViewModel) {
             },
             title = { Text(stringResource(R.string.dlg_allow_background)) },
             text = {
-                Column {
+                Column(
+                    Modifier
+                        .heightIn(max = 420.dp)
+                        .verticalScroll(rememberScrollState()),
+                ) {
                     if (LocalNewYear.current) NewYearGarland(compact = true)
                     Text(
                         "Android ограничивает фоновые приложения и может остановить ускорение соединения или " +

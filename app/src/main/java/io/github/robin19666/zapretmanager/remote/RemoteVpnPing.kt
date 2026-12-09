@@ -13,7 +13,10 @@ object RemoteVpnPing {
         return runCatching {
             Socket().use { socket ->
                 socket.tcpNoDelay = true
-                socket.connect(InetSocketAddress(profile.server, profile.port), timeoutMs)
+                socket.connect(
+                    InetSocketAddress(SingBoxConfig.normalizeServerHost(profile.server), profile.port),
+                    timeoutMs,
+                )
             }
             (System.nanoTime() - started) / 1_000_000
         }.getOrNull()

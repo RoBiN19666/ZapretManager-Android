@@ -727,6 +727,29 @@ fun RemoteVpnScreen(vm: ZmViewModel, onBack: () -> Unit) {
                     ) { vm.setRemoteDomains(domains.trim()) }
                 }
                 Spacer(Modifier.height(8.dp))
+                var remoteDns by remember(settings.remoteVpnDns) {
+                    mutableStateOf(settings.remoteVpnDns)
+                }
+                OutlinedTextField(
+                    value = remoteDns,
+                    onValueChange = { remoteDns = it },
+                    label = { Text(stringResource(R.string.vpn_dns)) },
+                    placeholder = {
+                        Text(stringResource(R.string.vpn_dns_hint), fontSize = 10.sp)
+                    },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = ZmColors.accent,
+                        unfocusedBorderColor = ZmColors.divider,
+                    ),
+                )
+                Spacer(Modifier.height(6.dp))
+                GhostButton(
+                    stringResource(R.string.vpn_dns_save),
+                    modifier = Modifier.fillMaxWidth(),
+                ) { vm.setRemoteDns(remoteDns.trim()) }
+                Spacer(Modifier.height(8.dp))
                 SwitchRow(
                     title = stringResource(R.string.vpn_balance),
                     subtitle = stringResource(R.string.vpn_balance_sub),
@@ -1012,13 +1035,14 @@ private fun profileLabel(profile: RemoteVpnProfile): String {
         "hysteria2" -> "Hysteria"
         else -> profile.protocol
     }
-    val transport = when (profile.transport.lowercase()) {
+    val transport = when (val type = RemoteVpnProfile.transportType(profile)) {
         "tcp" -> "TCP"
-        "ws", "websocket" -> "WS"
+        "ws" -> "WS"
         "grpc" -> "GRPC"
-        "http", "xhttp" -> "XHTTP"
+        "http" -> "HTTP"
+        "httpupgrade" -> "HTTPUP"
         "quic" -> "QUIC"
-        else -> profile.transport.uppercase()
+        else -> type.uppercase()
     }
     val security = when {
         profile.reality -> "REALITY"

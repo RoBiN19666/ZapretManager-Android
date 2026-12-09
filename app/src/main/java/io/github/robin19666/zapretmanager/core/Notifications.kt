@@ -20,10 +20,12 @@ object Notifications {
     const val CH_TUNNEL = "tunnel"
     const val CH_TG = "tgproxy"
     const val CH_UPDATES = "updates"
+    const val CH_ALERTS = "alerts"
     const val ID_TUNNEL = 1001
     const val ID_TG = 1002
     const val ID_UPDATE = 1003
     const val ID_INSTALL = 1004
+    const val ID_ALERT = 1005
 
     fun canPost(context: Context): Boolean {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
@@ -48,6 +50,9 @@ object Notifications {
         )
         manager.createNotificationChannel(
             NotificationChannel(CH_UPDATES, context.getString(R.string.channel_updates), NotificationManager.IMPORTANCE_DEFAULT)
+        )
+        manager.createNotificationChannel(
+            NotificationChannel(CH_ALERTS, context.getString(R.string.channel_alerts), NotificationManager.IMPORTANCE_DEFAULT)
         )
     }
 
@@ -120,6 +125,11 @@ object Notifications {
 
     fun cancelInstalling(context: Context) {
         runCatching { NotificationManagerCompat.from(context).cancel(ID_INSTALL) }
+    }
+
+    /** Убирает уведомление «сервис остановлен системой» после успешного старта. */
+    fun cancelAlert(context: Context) {
+        runCatching { NotificationManagerCompat.from(context).cancel(ID_ALERT) }
     }
 
     fun notifyUpdated(context: Context, version: String) {

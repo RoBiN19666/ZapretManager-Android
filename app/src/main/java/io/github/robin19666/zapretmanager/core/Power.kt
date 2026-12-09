@@ -1,5 +1,6 @@
 package io.github.robin19666.zapretmanager.core
 
+import android.annotation.SuppressLint
 import android.app.usage.UsageStatsManager
 import android.content.ComponentName
 import android.content.Context
@@ -51,10 +52,44 @@ object Power {
         return false
     }
 
-    fun statusText(context: Context): String = if (isIgnoring(context)) {
-        context.getString(R.string.power_unrestricted)
-    } else {
-        context.getString(R.string.power_optimized)
+    /**
+     * Пользователь запретил приложению работать в фоне (Android 9+).
+     * В отличие от оптимизации батареи, это блокирует и foreground-сервисы.
+     */
+    @SuppressLint("NewApi")
+    fun isBackgroundRestricted(context: Context): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return false
+        return runCatching {
+            context.getSystemService(android.app.ActivityManager::class.java)
+                ?.isBackgroundRestricted == true
+        }.getOrDefault(false)
+    }
+
+    /**
+     * Прямой системный диалог «Разрешить работу в фоне». Он снимает оптимизацию
+     * батареи, а по правилам Android 12+ это ещё и исключение, позволяющее
+     * поднимать foreground-сервис из фонового будильника.
+     */
+    @SuppressLint("BatteryLife")
+    fun requestExemption(context: Context): Boolean {
+        if (isIgnoring(context) && !isBackgroundRestricted(context)) return true
+        return runCatching {
+            context.startActivity(requestExemptionIntent(context))
+            true
+        }.getOrDefault(false)
+    }
+
+    @SuppressLint("BatteryLife")
+    fun requestExemptionIntent(context: Context): Intent =
+        Intent(
+            Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+            Uri.parse("package:${context.packageName}"),
+        ).addFlags(FLAG)
+
+    fun statusText(context: Context): String = when {
+        isBackgroundRestricted(context) -> context.getString(R.string.power_restricted)
+        isIgnoring(context) -> context.getString(R.string.power_unrestricted)
+        else -> context.getString(R.string.power_optimized)
     }
 
     /**
@@ -121,6 +156,16 @@ object Power {
      */
     fun openPowerSettings(context: Context): Boolean {
         val intents = ArrayList<Intent>()
+        // Если пользователь запретил фоновую активность, сначала карточка
+        // приложения: переключатель «Разрешить работу в фоне» живёт там.
+        if (isBackgroundRestricted(context)) {
+            intents += appSettingsIntent(context)
+        }
+        // Затем прямой диалог исключения: он же снимает ограничение фоновой
+        // активности и даёт право стартовать FGS из будильника на Android 12+.
+        if (!isIgnoring(context)) {
+            intents += requestExemptionIntent(context)
+        }
         when (vendorFamily()) {
             VendorFamily.XIAOMI -> {
                 intents += component(
@@ -137,7 +182,10 @@ object Power {
                 intents += component("com.samsung.android.lool/com.samsung.android.sm.battery.ui.BatteryActivity")
             }
             VendorFamily.OPPO -> {
+                // ColorOS 12+ (OPPO/realme/OnePlus) и старые версии.
+                intents += component("com.oplus.battery/com.oplus.powermanager.fuelgaue.PowerUsageModelActivity")
                 intents += component("com.coloros.oppoguardelf/com.coloros.powermanager.fuelgaue.PowerUsageModelActivity")
+                intents += component("com.oplus.safecenter/com.oplus.safecenter.permission.PermissionManagerActivity")
                 intents += component("com.coloros.safecenter/com.coloros.safecenter.permission.PermissionManagerActivity")
             }
             VendorFamily.VIVO -> {
@@ -172,6 +220,9 @@ object Power {
                 intents += component("com.samsung.android.lool/com.samsung.android.sm.ui.battery.BatteryActivity")
             }
             VendorFamily.OPPO -> {
+                // ColorOS 12+ / realme UI 3+ (oplus) и старый ColorOS (coloros).
+                intents += component("com.oplus.safecenter/com.oplus.safecenter.permission.startup.StartupAppListActivity")
+                intents += component("com.oplus.safecenter/com.oplus.safecenter.startupapp.StartupAppListActivity")
                 intents += component("com.coloros.safecenter/com.coloros.safecenter.permission.startup.StartupAppListActivity")
                 intents += component("com.coloros.safecenter/com.coloros.safecenter.startupapp.StartupAppListActivity")
                 intents += component("com.oppo.safe/com.oppo.safe.permission.startup.StartupAppListActivity")

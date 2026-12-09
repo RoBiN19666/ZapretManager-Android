@@ -21,7 +21,21 @@ import org.json.JSONObject
 object SingBoxConfig {
     const val LISTEN_PORT = 2080
     const val BYEDPI_PORT = 1080
+    private const val BYEDPI_TAG = "byedpi"
     private const val DEFAULT_TEST_URL = "https://www.gstatic.com/generate_204"
+
+    /**
+     * Тег DNS-сервера для разрешения адресов самих VPN-серверов.
+     *
+     * sing-box — обычный Go-бинарник, а не libbox: на Android у него нет доступа
+     * к системному резолверу (нет /etc/resolv.conf, нет JNI-моста), поэтому без
+     * явного `dns` он пытается ходить на 127.0.0.1/::1:53 и получает
+     * «connection refused». Из-за этого профиль с доменом в `server` не
+     * поднимается никогда. Bootstrap-сервер задан IP-адресом, поэтому сам
+     * не требует DNS, и ходит через byedpi (TCP/443), который уже поднят.
+     */
+    internal const val DNS_TAG = "dns-bootstrap"
+    private const val DNS_FALLBACK = "1.1.1.1"
 
     private data class RouteGroup(
         val id: String,
@@ -34,6 +48,8 @@ object SingBoxConfig {
         settings: AppSettings,
         profiles: List<RemoteVpnProfile>,
         listenPort: Int = LISTEN_PORT,
+        dnsPort: Int = 0,
+        resolvedServers: Map<String, String> = emptyMap(),
     ): String? {
         val usable = profiles.filter { it.supportedBySingBox }
         if (usable.isEmpty()) return null
@@ -43,19 +59,12 @@ object SingBoxConfig {
             emptyList()
         }
         val outbounds = JSONArray()
-        outbounds.put(
-            JSONObject()
-                .put("type", "socks")
-                .put("tag", "byedpi")
-                .put("server", "127.0.0.1")
-                .put("server_port", BYEDPI_PORT)
-                .put("version", "5"),
-        )
+        outbounds.put(byedpiOutbound())
         val remoteTags = ArrayList<String>()
         usable.forEach { profile ->
             val tag = "remote-${profile.id}"
             remoteTags += tag
-            outbounds.put(outbound(profile, tag, settings))
+            outbounds.put(outbound(profile, tag, settings, resolvedServers))
         }
         val proxy = if (settings.remoteVpnBalance && remoteTags.size > 1) {
             JSONObject()
@@ -116,19 +125,16 @@ object SingBoxConfig {
             }
         }
         if (rules.length() > 0) route.put("rules", rules)
+        // С 1.12 этот тег задаёт резолвер для доменов в адресах outbound'ов.
+        // Без него sing-box 1.14 берёт системный резолвер, которого на Android нет.
+        route.put("default_domain_resolver", DNS_TAG)
+
+        val inbounds = JSONArray().put(socksInbound("in", listenPort))
 
         val root = JSONObject()
             .put("log", JSONObject().put("level", "warn"))
-            .put(
-                "inbounds",
-                JSONArray().put(
-                    JSONObject()
-                        .put("type", "socks")
-                        .put("tag", "in")
-                        .put("listen", "127.0.0.1")
-                        .put("listen_port", listenPort),
-                ),
-            )
+            .put("dns", dns(settings, dnsPort))
+            .put("inbounds", inbounds)
             .put("outbounds", outbounds)
             .put("route", route)
         return root.toString(2)
@@ -143,15 +149,20 @@ object SingBoxConfig {
         settings: AppSettings,
         profiles: List<RemoteVpnProfile>,
         listenPort: Int = LISTEN_PORT,
+        dnsPort: Int = 0,
+        resolvedServers: Map<String, String> = emptyMap(),
     ): String? {
         val usable = profiles.filter { it.supportedBySingBox }
         if (usable.isEmpty()) return null
         val outbounds = JSONArray()
+        // В per-connection режиме byedpi уже слушает 1080: он нужен DNS-серверу
+        // как detour, иначе bootstrap-запрос уйдёт в route.final и зациклится.
+        outbounds.put(byedpiOutbound())
         val remoteTags = ArrayList<String>()
         usable.forEach { profile ->
             val tag = "remote-${profile.id}"
             remoteTags += tag
-            outbounds.put(outbound(profile, tag, settings))
+            outbounds.put(outbound(profile, tag, settings, resolvedServers))
         }
         val proxy = if (settings.remoteVpnBalance && remoteTags.size > 1) {
             JSONObject()
@@ -172,20 +183,16 @@ object SingBoxConfig {
                 .put("default", "remote-$active")
         }
         outbounds.put(proxy)
+        val inbounds = JSONArray().put(socksInbound("in", listenPort))
+        val route = JSONObject()
+            .put("final", "proxy")
+            .put("default_domain_resolver", DNS_TAG)
         return JSONObject()
             .put("log", JSONObject().put("level", "warn"))
-            .put(
-                "inbounds",
-                JSONArray().put(
-                    JSONObject()
-                        .put("type", "socks")
-                        .put("tag", "in")
-                        .put("listen", "127.0.0.1")
-                        .put("listen_port", listenPort),
-                ),
-            )
+            .put("dns", dns(settings, dnsPort))
+            .put("inbounds", inbounds)
             .put("outbounds", outbounds)
-            .put("route", JSONObject().put("final", "proxy"))
+            .put("route", route)
             .toString(2)
     }
 
@@ -236,15 +243,83 @@ object SingBoxConfig {
         .substringBefore(':')
         .trim()
 
+    private fun byedpiOutbound(): JSONObject = JSONObject()
+        .put("type", "socks")
+        .put("tag", BYEDPI_TAG)
+        .put("server", "127.0.0.1")
+        .put("server_port", BYEDPI_PORT)
+        .put("version", "5")
+
+    private fun socksInbound(tag: String, port: Int): JSONObject = JSONObject()
+        .put("type", "socks")
+        .put("tag", tag)
+        .put("listen", "127.0.0.1")
+        .put("listen_port", port)
+
+    /**
+     * DNS для самого sing-box.
+     *
+     * Если приложение подняло локальный [DnsForwarder] (dnsPort > 0), sing-box
+     * ходит в 127.0.0.1 — форвардер сам перебирает несколько upstream'ов и умеет
+     * failover. Если форвардер не поднялся, остаётся прежний DoH через byedpi:
+     * IP-адрес не требует резолвера, а TCP/443 обычно проходит.
+     */
+    private fun dns(settings: AppSettings, dnsPort: Int): JSONObject {
+        val server = if (dnsPort > 0) {
+            JSONObject()
+                .put("type", "udp")
+                .put("tag", DNS_TAG)
+                .put("server", "127.0.0.1")
+                .put("server_port", dnsPort)
+        } else {
+            val address = settings.vpnDns
+                .split(',', ' ', '\n')
+                .map { normalizeServerHost(it) }
+                .firstOrNull { isNumericHost(it) }
+                ?: DNS_FALLBACK
+            JSONObject()
+                .put("type", "https")
+                .put("tag", DNS_TAG)
+                .put("server", address)
+                .put("detour", BYEDPI_TAG)
+        }
+        return JSONObject()
+            .put("strategy", "prefer_ipv4")
+            .put("servers", JSONArray().put(server))
+    }
+
+    /** IPv6-литералы Java URI может вернуть в скобках; sing-box ждёт без них. */
+    internal fun normalizeServerHost(raw: String): String =
+        raw.trim().removePrefix("[").removeSuffix("]")
+
+    internal fun isNumericHost(value: String): Boolean {
+        if (value.isBlank()) return false
+        if (value.contains(':')) {
+            // Не любой `host:port`: минимум два двоеточия и только hex/точки.
+            return value.count { it == ':' } >= 2 && value.all {
+                it.isDigit() || it in 'a'..'f' || it in 'A'..'F' || it == ':' || it == '.'
+            }
+        }
+        val parts = value.split('.')
+        if (parts.size != 4) return false
+        return parts.all { part ->
+            part.isNotEmpty() && part.length <= 3 && part.all { it.isDigit() } &&
+                (part.toIntOrNull() ?: -1) in 0..255
+        }
+    }
+
     private fun outbound(
         profile: RemoteVpnProfile,
         tag: String,
         settings: AppSettings,
+        resolvedServers: Map<String, String>,
     ): JSONObject {
+        val host = normalizeServerHost(profile.server)
+        val resolved = resolvedServers[host]
         val out = JSONObject()
             .put("type", profile.protocol)
             .put("tag", tag)
-            .put("server", profile.server)
+            .put("server", resolved ?: host)
             .put("server_port", profile.port)
         when (profile.protocol) {
             "vless" -> {
@@ -276,24 +351,33 @@ object SingBoxConfig {
         }
         if (profile.protocol == "shadowsocks") return out
         if (profile.tls) {
-            out.put("tls", tls(profile, settings))
-            if (profile.transport.ifBlank { "tcp" } != "tcp") {
-                out.put("transport", transport(profile))
-            }
+            // Если сервер заменён на IP, SNI больше нельзя брать из адреса:
+            // для профилей без явного sni оставляем исходное доменное имя.
+            out.put("tls", tls(profile, settings, host.takeIf { resolved != null }))
+        }
+        // Транспорт не зависит от TLS: VMess/WS без TLS — валидная комбинация,
+        // раньше в этом случае терялся ws и соединение шло сырым TCP.
+        if (RemoteVpnProfile.transportType(profile) != "tcp") {
+            out.put("transport", transport(profile))
         }
         return out
     }
 
-    private fun tls(profile: RemoteVpnProfile, settings: AppSettings): JSONObject {
+    private fun tls(
+        profile: RemoteVpnProfile,
+        settings: AppSettings,
+        fallbackServerName: String? = null,
+    ): JSONObject {
         val tls = JSONObject().put("enabled", true)
-        if (profile.sni.isNotBlank()) tls.put("server_name", profile.sni)
+        val serverName = profile.sni.ifBlank { fallbackServerName.orEmpty() }
+        if (serverName.isNotBlank()) tls.put("server_name", serverName)
         val alpn = profile.alpn.ifEmpty {
-            if (profile.transport.equals("grpc", true)) listOf("h2") else emptyList()
+            if (RemoteVpnProfile.transportType(profile) == "grpc") listOf("h2") else emptyList()
         }
         if (alpn.isNotEmpty()) tls.put("alpn", JSONArray(alpn))
-        // Ссылка сама по себе не может отключить проверку сертификата:
-        // только явный переключатель в настройках.
-        if (settings.remoteVpnAllowInsecure) {
+        // Глобальный переключатель приложения или явный allowInsecure=1 в ссылке
+        // (стандартное поведение клиентов; иначе самоподписанный сервер не поднять).
+        if (settings.remoteVpnAllowInsecure || profile.allowInsecure) {
             tls.put("insecure", true)
         }
         if (profile.reality) {
@@ -312,9 +396,9 @@ object SingBoxConfig {
     }
 
     private fun transport(profile: RemoteVpnProfile): JSONObject {
-        val type = profile.transport.ifBlank { "tcp" }
+        val type = RemoteVpnProfile.transportType(profile)
         if (type == "tcp") return JSONObject().put("type", "tcp")
-        if (type == "ws" || type == "websocket") {
+        if (type == "ws") {
             val ws = JSONObject().put("type", "ws").put("path", profile.path.ifBlank { "/" })
             if (profile.host.isNotBlank()) {
                 ws.put("headers", JSONObject().put("Host", profile.host))
@@ -326,8 +410,17 @@ object SingBoxConfig {
                 .put("type", "grpc")
                 .put("service_name", profile.serviceName.ifBlank { profile.path })
         }
+        if (type == "httpupgrade") {
+            val upgrade = JSONObject()
+                .put("type", "httpupgrade")
+                .put("path", profile.path.ifBlank { "/" })
+            if (profile.host.isNotBlank()) upgrade.put("host", profile.host)
+            return upgrade
+        }
         if (type == "http") {
-            return JSONObject().put("type", "http").put("path", profile.path.ifBlank { "/" })
+            val http = JSONObject().put("type", "http").put("path", profile.path.ifBlank { "/" })
+            if (profile.host.isNotBlank()) http.put("host", JSONArray().put(profile.host))
+            return http
         }
         return JSONObject().put("type", type)
     }
