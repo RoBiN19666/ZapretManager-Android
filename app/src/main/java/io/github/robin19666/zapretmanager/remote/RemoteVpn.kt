@@ -4,7 +4,12 @@ import android.content.Context
 import io.github.robin19666.zapretmanager.core.AppSettings
 import io.github.robin19666.zapretmanager.core.LogBus
 import io.github.robin19666.zapretmanager.core.Ports
+import java.io.DataInputStream
+import java.io.DataOutputStream
 import java.io.File
+import java.net.DatagramPacket
+import java.net.DatagramSocket
+import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.Socket
 
@@ -32,7 +37,12 @@ object RemoteVpn {
             return false
         }
         val config = SingBoxConfig.build(context, settings, profiles) ?: return false
-        return start(context, config)
+        return start(
+            context,
+            config,
+            probeRemote = settings.remoteVpnAllTraffic,
+            probeDns = settings.remoteVpnAllTraffic,
+        )
     }
 
     fun startRemoteOnly(context: Context, settings: AppSettings): Boolean {
@@ -40,10 +50,15 @@ object RemoteVpn {
         val profiles = RemoteVpnStore.profiles(settings.remoteVpnProfiles)
         if (profiles.isEmpty()) return false
         val config = SingBoxConfig.buildRemoteOnly(context, settings, profiles) ?: return false
-        return start(context, config)
+        return start(context, config, probeRemote = true)
     }
 
-    fun start(context: Context, configJson: String): Boolean {
+    fun start(
+        context: Context,
+        configJson: String,
+        probeRemote: Boolean = false,
+        probeDns: Boolean = false,
+    ): Boolean {
         stop()
         val binary = binary(context) ?: run {
             LogBus.w("VPN", "libsingbox.so нет для этой ABI")
@@ -88,6 +103,16 @@ object RemoteVpn {
                 if (!p.isAlive) break
                 if (Ports.isListening(SingBoxConfig.LISTEN_PORT)) {
                     LogBus.i("VPN", "sing-box слушает ${SingBoxConfig.LISTEN_PORT}")
+                    if (probeRemote && !probeSocks("www.gstatic.com", 443)) {
+                        LogBus.e("VPN", "VPN поднялся, но тестовое TCP-соединение через него не проходит")
+                        stop()
+                        return@runCatching false
+                    }
+                    if (probeDns && !probeUdpDns()) {
+                        LogBus.e("VPN", "VPN поднялся, но DNS/UDP через него не проходит")
+                        stop()
+                        return@runCatching false
+                    }
                     return@runCatching true
                 }
                 Thread.sleep(150)
@@ -123,6 +148,89 @@ object RemoteVpn {
      * Диагностика для экрана: проверяет, что бинарник вообще запускается и что
      * сгенерированный конфиг проходит `sing-box check`. Секреты не печатаются.
      */
+    private fun probeSocks(host: String, port: Int): Boolean {
+        return runCatching {
+            Socket().use { socket ->
+                socket.connect(InetSocketAddress("127.0.0.1", SingBoxConfig.LISTEN_PORT), 2_000)
+                socket.soTimeout = 4_000
+                val input = DataInputStream(socket.getInputStream())
+                val output = DataOutputStream(socket.getOutputStream())
+                output.write(byteArrayOf(5, 1, 0))
+                output.flush()
+                if (input.readUnsignedByte() != 5 || input.readUnsignedByte() != 0) return false
+                val name = host.toByteArray(Charsets.UTF_8)
+                output.write(byteArrayOf(5, 1, 0, 3, name.size.toByte()))
+                output.write(name)
+                output.write((port ushr 8) and 0xFF)
+                output.write(port and 0xFF)
+                output.flush()
+                if (input.readUnsignedByte() != 5) return false
+                input.readUnsignedByte() == 0
+            }
+        }.getOrDefault(false)
+    }
+
+    private fun probeUdpDns(): Boolean = runCatching {
+        val control = Socket()
+        control.connect(InetSocketAddress("127.0.0.1", SingBoxConfig.LISTEN_PORT), 2_000)
+        control.soTimeout = 4_000
+        val input = DataInputStream(control.getInputStream())
+        val output = DataOutputStream(control.getOutputStream())
+        output.write(byteArrayOf(5, 1, 0))
+        output.flush()
+        if (input.readUnsignedByte() != 5 || input.readUnsignedByte() != 0) return false
+        output.write(byteArrayOf(5, 3, 0, 1, 0, 0, 0, 0, 0, 0))
+        output.flush()
+        if (input.readUnsignedByte() != 5 || input.readUnsignedByte() != 0) return false
+        input.readUnsignedByte()
+        val host = when (input.readUnsignedByte()) {
+            1 -> {
+                val bytes = ByteArray(4)
+                input.readFully(bytes)
+                InetAddress.getByAddress(bytes).hostAddress.orEmpty()
+            }
+            3 -> {
+                val bytes = ByteArray(input.readUnsignedByte())
+                input.readFully(bytes)
+                String(bytes, Charsets.UTF_8)
+            }
+            4 -> {
+                val bytes = ByteArray(16)
+                input.readFully(bytes)
+                InetAddress.getByAddress(bytes).hostAddress.orEmpty()
+            }
+            else -> return false
+        }
+        val relayPort = input.readUnsignedShort()
+        val relayHost = if (host == "0.0.0.0" || host == "::" || host.isBlank()) "127.0.0.1" else host
+        val query = byteArrayOf(
+            0x12, 0x34, 0x01, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+            0x07, 'e'.code.toByte(), 'x'.code.toByte(), 'a'.code.toByte(), 'm'.code.toByte(),
+            'p'.code.toByte(), 'l'.code.toByte(), 'e'.code.toByte(),
+            0x03, 'c'.code.toByte(), 'o'.code.toByte(), 'm'.code.toByte(), 0x00,
+            0x00, 0x01, 0x00, 0x01,
+        )
+        val packet = ByteArray(10 + query.size)
+        packet[3] = 1
+        packet[4] = 1
+        packet[5] = 1
+        packet[6] = 1
+        packet[8] = 0
+        packet[9] = 53
+        query.copyInto(packet, 10)
+        val udp = DatagramSocket()
+        udp.soTimeout = 4_000
+        try {
+            udp.send(DatagramPacket(packet, packet.size, InetSocketAddress(relayHost, relayPort)))
+            val response = DatagramPacket(ByteArray(2_048), 2_048)
+            udp.receive(response)
+            response.length > 12
+        } finally {
+            runCatching { udp.close() }
+            runCatching { control.close() }
+        }
+    }.getOrDefault(false)
+
     fun diagnostics(context: Context, settings: AppSettings): String {
         val binary = File(context.applicationInfo.nativeLibraryDir, BINARY)
         val report = StringBuilder()
@@ -130,6 +238,8 @@ object RemoteVpn {
         report.appendLine("Существует: ${binary.isFile}, размер: ${binary.length()}")
         report.appendLine("Исполняемый: ${binary.canExecute()}")
         report.appendLine("Порт ${SingBoxConfig.LISTEN_PORT}: ${Ports.isListening(SingBoxConfig.LISTEN_PORT)}")
+        report.appendLine("TCP через ${SingBoxConfig.LISTEN_PORT}: ${probeSocks("www.gstatic.com", 443)}")
+        report.appendLine("DNS/UDP через ${SingBoxConfig.LISTEN_PORT}: ${probeUdpDns()}")
         if (!binary.isFile) return report.toString()
         report.appendLine("--- sing-box version ---")
         report.appendLine(runCommand(binary.absolutePath, "version"))
