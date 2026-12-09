@@ -1,5 +1,7 @@
 package io.github.robin19666.zapretmanager.ui.screens
 
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
@@ -84,6 +86,8 @@ import io.github.robin19666.zapretmanager.ui.ZmViewModel
 import io.github.robin19666.zapretmanager.ui.theme.ZmColors
 import io.github.robin19666.zapretmanager.ui.toast
 import java.net.HttpURLConnection
+import java.net.InetSocketAddress
+import java.net.Proxy
 import java.net.URL
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -94,7 +98,62 @@ private data class FetchedSubscription(
     val text: String,
     val title: String,
     val traffic: RemoteVpnSubscriptionHeaders.Traffic,
+    val httpCode: Int,
+    val contentType: String,
 )
+
+private data class ImportFailure(val message: String)
+
+private fun fetchSubscription(url: String, proxyPort: Int?): Any {
+    return try {
+        val connection = (
+            if (proxyPort != null) {
+                URL(url).openConnection(
+                    Proxy(Proxy.Type.SOCKS, InetSocketAddress("127.0.0.1", proxyPort)),
+                )
+            } else {
+                URL(url).openConnection()
+            }
+            ) as HttpURLConnection
+        connection.apply {
+            connectTimeout = 8_000
+            readTimeout = 12_000
+            instanceFollowRedirects = true
+            setRequestProperty("User-Agent", "ZapretManager-Android")
+        }
+        try {
+            val code = connection.responseCode
+            val contentType = connection.contentType.orEmpty()
+            if (code !in 200..299) {
+                val error = connection.errorStream?.bufferedReader()
+                    ?.use { it.readText() }?.take(300).orEmpty()
+                val route = if (proxyPort != null) " через SOCKS $proxyPort" else ""
+                ImportFailure(
+                    "HTTP $code$route" +
+                        if (error.isNotBlank()) "\n${error.take(250)}" else "",
+                )
+            } else {
+                val text = connection.inputStream.bufferedReader().use { it.readText() }
+                FetchedSubscription(
+                    text = text,
+                    title = RemoteVpnSubscriptionHeaders.title(connection.getHeaderField("profile-title")),
+                    traffic = RemoteVpnSubscriptionHeaders.traffic(
+                        connection.getHeaderField("subscription-userinfo"),
+                    ),
+                    httpCode = code,
+                    contentType = contentType,
+                )
+            }
+        } finally {
+            connection.disconnect()
+        }
+    } catch (it: Exception) {
+        ImportFailure(
+            "${it.javaClass.simpleName}: ${it.message.orEmpty()}" +
+                if (proxyPort != null) " (SOCKS $proxyPort)" else "",
+        )
+    }
+}
 
 /**
  * «Свой VPN»: импорт VLESS/Reality, Trojan, Shadowsocks, VMess, Hysteria2,
@@ -132,6 +191,9 @@ fun RemoteVpnScreen(vm: ZmViewModel, onBack: () -> Unit) {
     var renameSubscription by remember { mutableStateOf(false) }
     var renameSubscriptionText by remember { mutableStateOf("") }
     var deleteSubscription by remember { mutableStateOf(false) }
+    var importError by remember { mutableStateOf<String?>(null) }
+    var textImport by remember { mutableStateOf(false) }
+    var textImportBody by remember { mutableStateOf("") }
 
     fun addLinks(raw: String) {
         val text = raw.trim()
@@ -166,34 +228,42 @@ fun RemoteVpnScreen(vm: ZmViewModel, onBack: () -> Unit) {
         if (url.isEmpty() || busy) return
         busy = true
         scope.launch {
-            val fetched = withContext(Dispatchers.IO) {
-                runCatching {
-                    val connection = (URL(url).openConnection() as HttpURLConnection).apply {
-                        connectTimeout = 8_000
-                        readTimeout = 12_000
-                        setRequestProperty("User-Agent", "ZapretManager-Android")
-                    }
-                    try {
-                        val text = connection.inputStream.bufferedReader().use { it.readText() }
-                        FetchedSubscription(
-                            text = text,
-                            title = RemoteVpnSubscriptionHeaders.title(connection.getHeaderField("profile-title")),
-                            traffic = RemoteVpnSubscriptionHeaders.traffic(
-                                connection.getHeaderField("subscription-userinfo"),
-                            ),
-                        )
-                    } finally {
-                        connection.disconnect()
-                    }
-                }.onFailure {
-                    LogBus.e("VPN", "подписка: ${it.javaClass.simpleName}: ${it.message}")
-                }.getOrNull()
+            val result = withContext(Dispatchers.IO) {
+                val ports = ArrayList<Int?>()
+                ports += null
+                if (Ports.isListening(1080)) ports += 1080
+                if (Ports.isListening(SingBoxConfig.LISTEN_PORT)) ports += SingBoxConfig.LISTEN_PORT
+                var last: Any = ImportFailure("нет попыток")
+                for (port in ports) {
+                    val attempt = fetchSubscription(url, port)
+                    if (attempt is FetchedSubscription) return@withContext attempt
+                    last = attempt
+                    LogBus.w(
+                        "VPN",
+                        "подписка${if (port != null) " через $port" else " напрямую"}: " +
+                            (attempt as ImportFailure).message,
+                    )
+                }
+                last
+            }
+            busy = false
+            val net = networkType(context)
+            val fetched = result as? FetchedSubscription
+            if (result is ImportFailure) {
+                LogBus.e("VPN", "подписка ($net): ${result.message}")
+                importError = "${result.message}\nСеть: $net"
+                return@launch
             }
             val parsed = fetched?.text?.let { RemoteVpnProfile.parseSubscription(it) }.orEmpty()
-            LogBus.i("VPN", "подписка: ${fetched?.text?.length ?: 0} символов, профилей ${parsed.size}")
-            busy = false
+            LogBus.i(
+                "VPN",
+                "подписка ($net): HTTP ${fetched?.httpCode}, ${fetched?.contentType}, " +
+                    "${fetched?.text?.length ?: 0} символов, профилей ${parsed.size}",
+            )
             if (parsed.isEmpty()) {
-                context.toast(context.getString(R.string.vpn_subscription_empty))
+                val details = "HTTP ${fetched?.httpCode}, ${fetched?.text?.length ?: 0} символов, " +
+                    "content-type: ${fetched?.contentType.orEmpty()}\nСеть: $net"
+                importError = details
                 return@launch
             }
             val name = fetched?.title?.takeIf { it.isNotBlank() }
@@ -727,6 +797,14 @@ fun RemoteVpnScreen(vm: ZmViewModel, onBack: () -> Unit) {
                     modifier = Modifier.fillMaxWidth(),
                     enabled = subscription.isNotBlank() && !busy,
                 ) { importSubscription() }
+                Spacer(Modifier.height(4.dp))
+                GhostButton(
+                    stringResource(R.string.vpn_import_text),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    textImportBody = ""
+                    textImport = true
+                }
             }
         }
 
@@ -765,6 +843,65 @@ fun RemoteVpnScreen(vm: ZmViewModel, onBack: () -> Unit) {
             },
             confirmButton = {
                 TextButton(onClick = { diagnostics = null }) {
+                    Text(stringResource(R.string.vpn_cancel))
+                }
+            },
+        )
+    }
+
+    importError?.let { message ->
+        AlertDialog(
+            onDismissRequest = { importError = null },
+            title = { Text(stringResource(R.string.vpn_import_error)) },
+            text = {
+                Column(
+                    Modifier
+                        .heightIn(max = 360.dp)
+                        .verticalScroll(rememberScrollState()),
+                ) {
+                    Text(message, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { importError = null }) {
+                    Text(stringResource(R.string.vpn_cancel))
+                }
+            },
+        )
+    }
+
+    if (textImport) {
+        AlertDialog(
+            onDismissRequest = { textImport = false },
+            title = { Text(stringResource(R.string.vpn_import_text)) },
+            text = {
+                OutlinedTextField(
+                    value = textImportBody,
+                    onValueChange = { textImportBody = it },
+                    label = { Text(stringResource(R.string.vpn_import_text_hint)) },
+                    minLines = 5,
+                    maxLines = 12,
+                    modifier = Modifier.fillMaxWidth(),
+                    textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val parsed = RemoteVpnProfile.parseSubscription(textImportBody)
+                        if (parsed.isEmpty()) {
+                            importError = "В тексте не найдено профилей.\nСеть: ${networkType(context)}"
+                        } else {
+                            val added = vm.addRemoteProfiles(parsed)
+                            context.toast(context.getString(R.string.vpn_subscription_added, added))
+                            textImport = false
+                        }
+                    },
+                    enabled = textImportBody.isNotBlank(),
+                ) { Text(stringResource(R.string.vpn_import_action)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { textImport = false }) {
                     Text(stringResource(R.string.vpn_cancel))
                 }
             },
@@ -877,6 +1014,19 @@ private fun profileLabel(profile: RemoteVpnProfile): String {
         else -> ""
     }
     return listOf(protocol, transport, security).filter { it.isNotBlank() }.joinToString(" / ")
+}
+
+private fun networkType(context: android.content.Context): String {
+    val manager = context.getSystemService(ConnectivityManager::class.java) ?: return "?"
+    val network = manager.activeNetwork ?: return "нет сети"
+    val caps = manager.getNetworkCapabilities(network) ?: return "?"
+    return when {
+        caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "Wi-Fi"
+        caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "мобильная"
+        caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> "Ethernet"
+        caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN) -> "VPN"
+        else -> "другая"
+    }
 }
 
 private fun formatDate(timestamp: Long): String {

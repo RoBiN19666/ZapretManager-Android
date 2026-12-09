@@ -568,5 +568,9 @@
     <string name="vpn_rename_subscription_hint">Название подписки</string>
     <string name="vpn_delete_subscription">Удалить подписку</string>
     <string name="vpn_delete_subscription_warning">Профили этой подписки будут удалены. Профили, добавленные вручную, останутся.</string>
+    <string name="vpn_import_text">Импорт из текста</string>
+    <string name="vpn_import_text_hint">Вставьте содержимое подписки или ссылки</string>
+    <string name="vpn_import_action">Импортировать</string>
+    <string name="vpn_import_error">Ошибка импорта</string>
     <string name="vpn_expand">Развернуть профили</string>
 </resources>

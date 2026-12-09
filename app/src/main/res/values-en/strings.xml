@@ -568,5 +568,9 @@
     <string name="vpn_rename_subscription_hint">Subscription name</string>
     <string name="vpn_delete_subscription">Delete subscription</string>
     <string name="vpn_delete_subscription_warning">Profiles from this subscription will be deleted. Manually added profiles will remain.</string>
+    <string name="vpn_import_text">Import from text</string>
+    <string name="vpn_import_text_hint">Paste subscription content or links</string>
+    <string name="vpn_import_action">Import</string>
+    <string name="vpn_import_error">Import error</string>
     <string name="vpn_expand">Expand profiles</string>
 </resources>
