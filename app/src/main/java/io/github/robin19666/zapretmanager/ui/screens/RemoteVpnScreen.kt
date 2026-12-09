@@ -83,6 +83,7 @@ import io.github.robin19666.zapretmanager.ui.SectionTitle
 import io.github.robin19666.zapretmanager.ui.SwitchRow
 import io.github.robin19666.zapretmanager.ui.ZmCard
 import io.github.robin19666.zapretmanager.ui.ZmViewModel
+import io.github.robin19666.zapretmanager.ui.copyToClipboard
 import io.github.robin19666.zapretmanager.ui.theme.ZmColors
 import io.github.robin19666.zapretmanager.ui.toast
 import java.net.HttpURLConnection
@@ -847,8 +848,15 @@ fun RemoteVpnScreen(vm: ZmViewModel, onBack: () -> Unit) {
                 }
             },
             confirmButton = {
-                TextButton(onClick = { diagnostics = null }) {
-                    Text(stringResource(R.string.vpn_cancel))
+                androidx.compose.foundation.layout.Row {
+                    TextButton(
+                        onClick = {
+                            context.copyToClipboard("VPN diagnostics", report)
+                        },
+                    ) { Text(stringResource(R.string.vpn_copy)) }
+                    TextButton(onClick = { diagnostics = null }) {
+                        Text(stringResource(R.string.vpn_cancel))
+                    }
                 }
             },
         )

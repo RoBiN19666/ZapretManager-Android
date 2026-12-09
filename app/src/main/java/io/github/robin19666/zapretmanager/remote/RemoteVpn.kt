@@ -119,7 +119,11 @@ object RemoteVpn {
                     LogBus.i("VPN", "sing-box слушает ${listenPort}")
                     if (probeRemote && !probeRemoteTargets()) {
                         LogBus.e("VPN", "VPN поднялся, но ни один тестовый TCP-хост через него не проходит")
-                        saveError(context, "TCP-проверка через $REMOTE_PROBE_TARGET не прошла")
+                        saveError(
+                            context,
+                            "TCP-проверка через $REMOTE_PROBE_TARGET не прошла" +
+                                if (output.isNotBlank()) "\nsing-box:\n${output.toString().take(900)}" else "",
+                        )
                         stop()
                         return@runCatching false
                     }
@@ -178,15 +182,33 @@ object RemoteVpn {
             "1.1.1.1",
         ).any { probeSocks(it, 443) }
 
+    private fun profileSummary(settings: AppSettings): String {
+        val profiles = RemoteVpnStore.profiles(settings.remoteVpnProfiles)
+            .filter { it.supportedBySingBox }
+        val active = profiles.firstOrNull { it.id == settings.remoteVpnActiveId }
+            ?: profiles.firstOrNull()
+            ?: return "активный профиль: нет"
+        return buildString {
+            append("профиль: ${active.name} | ${active.protocol}/${active.transport}")
+            append(if (active.reality) "/reality" else if (active.tls) "/tls" else "/plain")
+            append(" | ${active.server}:${active.port}")
+            append(" | sni=${active.sni}")
+            if (active.alpn.isNotEmpty()) append(" | alpn=${active.alpn.joinToString(",")}")
+            if (active.flow.isNotBlank()) append(" | flow=${active.flow}")
+            append(" | uuid=${active.uuid.isNotBlank()} pass=${active.password.length}")
+            if (active.obfs.isNotBlank()) append(" | obfs=${active.obfs}")
+        }
+    }
+
     private fun probeDirect(host: String, port: Int): Boolean = runCatching {
         Socket().use { it.connect(InetSocketAddress(host, port), 2_000) }
         true
     }.getOrDefault(false)
 
-    private fun probeSocks(host: String, port: Int): Boolean {
+    private fun probeSocks(host: String, port: Int, socksPort: Int = listenPort): Boolean {
         return runCatching {
             Socket().use { socket ->
-                socket.connect(InetSocketAddress("127.0.0.1", listenPort), 2_000)
+                socket.connect(InetSocketAddress("127.0.0.1", socksPort), 2_000)
                 socket.soTimeout = 4_000
                 val input = DataInputStream(socket.getInputStream())
                 val output = DataOutputStream(socket.getOutputStream())
@@ -300,6 +322,8 @@ object RemoteVpn {
         report.appendLine("Существует: ${binary.isFile}, размер: ${binary.length()}")
         report.appendLine("Исполняемый: ${binary.canExecute()}")
         report.appendLine("Порт ${listenPort}: ${Ports.isListening(listenPort)}")
+        report.appendLine(profileSummary(settings))
+        report.appendLine("TCP через byedpi 1080: ${probeSocks("www.gstatic.com", 443, 1080)}")
         val lastError = readError(context)
         if (lastError.isNotBlank()) report.appendLine("Последняя ошибка: ${lastError.take(700)}")
         report.appendLine("TCP напрямую: ${probeDirect("1.1.1.1", 443)}")

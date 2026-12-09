@@ -572,5 +572,7 @@
     <string name="vpn_import_text_hint">Paste subscription content or links</string>
     <string name="vpn_import_action">Import</string>
     <string name="vpn_import_error">Import error</string>
+    <string name="vpn_copy">Copy</string>
+    <string name="vpn_diagnostics_copied">Diagnostics copied</string>
     <string name="vpn_expand">Expand profiles</string>
 </resources>

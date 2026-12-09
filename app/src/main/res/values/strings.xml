@@ -572,5 +572,7 @@
     <string name="vpn_import_text_hint">Вставьте содержимое подписки или ссылки</string>
     <string name="vpn_import_action">Импортировать</string>
     <string name="vpn_import_error">Ошибка импорта</string>
+    <string name="vpn_copy">Копировать</string>
+    <string name="vpn_diagnostics_copied">Диагностика скопирована</string>
     <string name="vpn_expand">Развернуть профили</string>
 </resources>
