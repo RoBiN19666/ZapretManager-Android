@@ -106,8 +106,8 @@ object RemoteVpn {
                 if (!p.isAlive) break
                 if (Ports.isListening(SingBoxConfig.LISTEN_PORT)) {
                     LogBus.i("VPN", "sing-box слушает ${SingBoxConfig.LISTEN_PORT}")
-                    if (probeRemote && !probeSocks("www.gstatic.com", 443)) {
-                        LogBus.e("VPN", "VPN поднялся, но тестовое TCP-соединение через него не проходит")
+                    if (probeRemote && !probeRemoteTargets()) {
+                        LogBus.e("VPN", "VPN поднялся, но ни один тестовый TCP-хост через него не проходит")
                         saveError(context, "TCP-проверка через $REMOTE_PROBE_TARGET не прошла")
                         stop()
                         return@runCatching false
@@ -159,6 +159,19 @@ object RemoteVpn {
      * Диагностика для экрана: проверяет, что бинарник вообще запускается и что
      * сгенерированный конфиг проходит `sing-box check`. Секреты не печатаются.
      */
+    private fun probeRemoteTargets(): Boolean =
+        listOf(
+            "www.gstatic.com",
+            "www.cloudflare.com",
+            "example.com",
+            "1.1.1.1",
+        ).any { probeSocks(it, 443) }
+
+    private fun probeDirect(host: String, port: Int): Boolean = runCatching {
+        Socket().use { it.connect(InetSocketAddress(host, port), 2_000) }
+        true
+    }.getOrDefault(false)
+
     private fun probeSocks(host: String, port: Int): Boolean {
         return runCatching {
             Socket().use { socket ->
@@ -266,7 +279,8 @@ object RemoteVpn {
         report.appendLine("Порт ${SingBoxConfig.LISTEN_PORT}: ${Ports.isListening(SingBoxConfig.LISTEN_PORT)}")
         val lastError = readError(context)
         if (lastError.isNotBlank()) report.appendLine("Последняя ошибка: ${lastError.take(700)}")
-        report.appendLine("TCP через ${SingBoxConfig.LISTEN_PORT}: ${probeSocks("www.gstatic.com", 443)}")
+        report.appendLine("TCP напрямую: ${probeDirect("1.1.1.1", 443)}")
+        report.appendLine("TCP через ${SingBoxConfig.LISTEN_PORT}: ${probeRemoteTargets()}")
         report.appendLine("DNS/UDP через ${SingBoxConfig.LISTEN_PORT}: ${probeUdpDns()}")
         if (!binary.isFile) return report.toString()
         report.appendLine("--- sing-box version ---")
