@@ -27,6 +27,11 @@ object RemoteVpn {
     private var process: Process? = null
     private var logThread: Thread? = null
 
+    /** Фактический порт текущего sing-box. Меняется при каждом старте. */
+    @Volatile
+    var listenPort: Int = SingBoxConfig.LISTEN_PORT
+        private set
+
     fun available(context: Context): Boolean =
         File(context.applicationInfo.nativeLibraryDir, BINARY).isFile
 
@@ -37,10 +42,12 @@ object RemoteVpn {
             LogBus.w("VPN", "Remote VPN включён, но профилей нет")
             return false
         }
-        val config = SingBoxConfig.build(context, settings, profiles) ?: return false
+        val port = Ports.freePort()
+        val config = SingBoxConfig.build(context, settings, profiles, listenPort = port) ?: return false
         return start(
             context,
             config,
+            listenPort = port,
             // DNS/UDP не должен валить весь VPN: DNS маршрутизируется через byedpi.
             // Проверяем только TCP-путь до remote.
             probeRemote = settings.remoteVpnAllTraffic,
@@ -51,17 +58,21 @@ object RemoteVpn {
         if (!settings.remoteVpnEnabled) return false
         val profiles = RemoteVpnStore.profiles(settings.remoteVpnProfiles)
         if (profiles.isEmpty()) return false
-        val config = SingBoxConfig.buildRemoteOnly(context, settings, profiles) ?: return false
-        return start(context, config, probeRemote = true)
+        val port = Ports.freePort()
+        val config = SingBoxConfig.buildRemoteOnly(context, settings, profiles, listenPort = port) ?: return false
+        return start(context, config, listenPort = port, probeRemote = true)
     }
 
     fun start(
         context: Context,
         configJson: String,
+        listenPort: Int = SingBoxConfig.LISTEN_PORT,
         probeRemote: Boolean = false,
         probeDns: Boolean = false,
     ): Boolean {
         stop()
+        this.listenPort = listenPort
+        savePort(context, listenPort)
         val binary = binary(context) ?: run {
             LogBus.w("VPN", "libsingbox.so нет для этой ABI")
             return false
@@ -78,8 +89,8 @@ object RemoteVpn {
             saveError(context, "check: ${check.take(900)}")
             return false
         }
-        val portBusy = Ports.isListening(SingBoxConfig.LISTEN_PORT)
-        if (portBusy) LogBus.w("VPN", "порт ${SingBoxConfig.LISTEN_PORT} уже занят до запуска")
+        val portBusy = Ports.isListening(listenPort)
+        if (portBusy) LogBus.w("VPN", "порт ${listenPort} уже занят до запуска")
         val output = StringBuilder()
         return runCatching {
             val builder = ProcessBuilder(binary.absolutePath, "run", "-c", config.absolutePath)
@@ -104,8 +115,8 @@ object RemoteVpn {
             val deadline = System.currentTimeMillis() + 10_000
             while (System.currentTimeMillis() < deadline) {
                 if (!p.isAlive) break
-                if (Ports.isListening(SingBoxConfig.LISTEN_PORT)) {
-                    LogBus.i("VPN", "sing-box слушает ${SingBoxConfig.LISTEN_PORT}")
+                if (Ports.isListening(listenPort)) {
+                    LogBus.i("VPN", "sing-box слушает ${listenPort}")
                     if (probeRemote && !probeRemoteTargets()) {
                         LogBus.e("VPN", "VPN поднялся, но ни один тестовый TCP-хост через него не проходит")
                         saveError(context, "TCP-проверка через $REMOTE_PROBE_TARGET не прошла")
@@ -142,7 +153,7 @@ object RemoteVpn {
     }
 
     fun isRunning(): Boolean =
-        process?.isAlive == true && Ports.isListening(SingBoxConfig.LISTEN_PORT)
+        process?.isAlive == true && Ports.isListening(listenPort)
 
     fun stop() {
         val p = process
@@ -175,7 +186,7 @@ object RemoteVpn {
     private fun probeSocks(host: String, port: Int): Boolean {
         return runCatching {
             Socket().use { socket ->
-                socket.connect(InetSocketAddress("127.0.0.1", SingBoxConfig.LISTEN_PORT), 2_000)
+                socket.connect(InetSocketAddress("127.0.0.1", listenPort), 2_000)
                 socket.soTimeout = 4_000
                 val input = DataInputStream(socket.getInputStream())
                 val output = DataOutputStream(socket.getOutputStream())
@@ -196,7 +207,7 @@ object RemoteVpn {
 
     private fun probeUdpDns(): Boolean = runCatching {
         val control = Socket()
-        control.connect(InetSocketAddress("127.0.0.1", SingBoxConfig.LISTEN_PORT), 2_000)
+        control.connect(InetSocketAddress("127.0.0.1", listenPort), 2_000)
         control.soTimeout = 4_000
         val input = DataInputStream(control.getInputStream())
         val output = DataOutputStream(control.getOutputStream())
@@ -255,6 +266,17 @@ object RemoteVpn {
         }
     }.getOrDefault(false)
 
+    fun currentPort(context: Context): Int = runCatching {
+        File(File(context.filesDir, CONFIG_DIR), "port.txt").readText().trim().toInt()
+    }.getOrDefault(SingBoxConfig.LISTEN_PORT)
+
+    private fun savePort(context: Context, port: Int) {
+        runCatching {
+            val dir = File(context.filesDir, CONFIG_DIR).apply { mkdirs() }
+            File(dir, "port.txt").writeText(port.toString())
+        }
+    }
+
     private fun saveError(context: Context, message: String) {
         runCatching {
             val dir = File(context.filesDir, CONFIG_DIR).apply { mkdirs() }
@@ -271,17 +293,18 @@ object RemoteVpn {
         }.getOrDefault("")
 
     fun diagnostics(context: Context, settings: AppSettings): String {
+        listenPort = currentPort(context)
         val binary = File(context.applicationInfo.nativeLibraryDir, BINARY)
         val report = StringBuilder()
         report.appendLine("Файл: ${binary.absolutePath}")
         report.appendLine("Существует: ${binary.isFile}, размер: ${binary.length()}")
         report.appendLine("Исполняемый: ${binary.canExecute()}")
-        report.appendLine("Порт ${SingBoxConfig.LISTEN_PORT}: ${Ports.isListening(SingBoxConfig.LISTEN_PORT)}")
+        report.appendLine("Порт ${listenPort}: ${Ports.isListening(listenPort)}")
         val lastError = readError(context)
         if (lastError.isNotBlank()) report.appendLine("Последняя ошибка: ${lastError.take(700)}")
         report.appendLine("TCP напрямую: ${probeDirect("1.1.1.1", 443)}")
-        report.appendLine("TCP через ${SingBoxConfig.LISTEN_PORT}: ${probeRemoteTargets()}")
-        report.appendLine("DNS/UDP через ${SingBoxConfig.LISTEN_PORT}: ${probeUdpDns()}")
+        report.appendLine("TCP через $listenPort: ${probeRemoteTargets()}")
+        report.appendLine("DNS/UDP через $listenPort: ${probeUdpDns()}")
         if (!binary.isFile) return report.toString()
         report.appendLine("--- sing-box version ---")
         report.appendLine(runCommand(binary.absolutePath, "version"))
@@ -330,7 +353,7 @@ object RemoteVpn {
         !available(context) -> "недоступен для этой ABI"
         !settings.remoteVpnEnabled -> "выключен"
         RemoteVpnStore.profiles(settings.remoteVpnProfiles).isEmpty() -> "нет профилей"
-        isRunning() -> "работает, порт ${SingBoxConfig.LISTEN_PORT}"
+        isRunning() -> "работает, порт ${listenPort}"
         else -> "остановлен"
     }
 
@@ -349,7 +372,7 @@ object RemoteVpn {
     fun probeLocalPort(): Boolean = runCatching {
         Socket().use { socket ->
             socket.connect(
-                InetSocketAddress("127.0.0.1", SingBoxConfig.LISTEN_PORT),
+                InetSocketAddress("127.0.0.1", listenPort),
                 700,
             )
         }

@@ -34,6 +34,13 @@ object Ports {
      * не создаёт соединений и не шумит в статистике рантайма, поэтому именно он
      * используется для периодических проверок живости.
      */
+    /** Свободный локальный порт для свежего sing-box: старый процесс не мешает. */
+    fun freePort(): Int = runCatching {
+        generateSequence {
+            ServerSocket(0).use { it.localPort }
+        }.first { it != 1080 && it != 2080 && it != 2081 }
+    }.getOrDefault(2080)
+
     fun isListening(port: Int): Boolean {
         if (port <= 0) return false
         return try {

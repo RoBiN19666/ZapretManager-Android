@@ -172,8 +172,13 @@ fun RemoteVpnScreen(vm: ZmViewModel, onBack: () -> Unit) {
         RemoteVpnSubscription.fromJson(settings.remoteVpnSubscription)
     }
     val available = remember { RemoteVpn.available(context) }
-    val portUp = remember(settings.remoteVpnEnabled) {
-        Ports.isListening(SingBoxConfig.LISTEN_PORT)
+    var portUp by remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(settings.remoteVpnEnabled) {
+        while (settings.remoteVpnEnabled) {
+            portUp = Ports.isListening(RemoteVpn.currentPort(context))
+            kotlinx.coroutines.delay(2_000)
+        }
+        portUp = false
     }
     var link by remember { mutableStateOf("") }
     var subscription by remember { mutableStateOf("") }

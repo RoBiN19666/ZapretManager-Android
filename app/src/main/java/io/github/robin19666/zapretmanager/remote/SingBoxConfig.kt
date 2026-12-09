@@ -33,6 +33,7 @@ object SingBoxConfig {
         context: Context,
         settings: AppSettings,
         profiles: List<RemoteVpnProfile>,
+        listenPort: Int = LISTEN_PORT,
     ): String? {
         val usable = profiles.filter { it.supportedBySingBox }
         if (usable.isEmpty()) return null
@@ -125,7 +126,7 @@ object SingBoxConfig {
                         .put("type", "socks")
                         .put("tag", "in")
                         .put("listen", "127.0.0.1")
-                        .put("listen_port", LISTEN_PORT),
+                        .put("listen_port", listenPort),
                 ),
             )
             .put("outbounds", outbounds)
@@ -141,6 +142,7 @@ object SingBoxConfig {
         context: Context,
         settings: AppSettings,
         profiles: List<RemoteVpnProfile>,
+        listenPort: Int = LISTEN_PORT,
     ): String? {
         val usable = profiles.filter { it.supportedBySingBox }
         if (usable.isEmpty()) return null
@@ -179,7 +181,7 @@ object SingBoxConfig {
                         .put("type", "socks")
                         .put("tag", "in")
                         .put("listen", "127.0.0.1")
-                        .put("listen_port", LISTEN_PORT),
+                        .put("listen_port", listenPort),
                 ),
             )
             .put("outbounds", outbounds)

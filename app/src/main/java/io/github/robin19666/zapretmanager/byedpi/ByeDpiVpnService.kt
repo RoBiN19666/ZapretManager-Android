@@ -256,7 +256,11 @@ class ByeDpiVpnService : VpnService() {
                 if (settings.remoteVpnPerConnection) {
                     remoteStarted = RemoteVpn.startRemoteOnly(this, settings)
                     if (remoteStarted) {
-                        smartStarted = SmartProxy.start(this, settings)
+                        smartStarted = SmartProxy.start(
+                            this,
+                            settings,
+                            remotePort = RemoteVpn.listenPort,
+                        )
                         if (!smartStarted) {
                             LogBus.w("VPN", "per-connection роутер не стартовал — возвращаю AUTO")
                             RemoteVpn.stop()
@@ -273,7 +277,7 @@ class ByeDpiVpnService : VpnService() {
             }
             val tunnelPort = when {
                 smartStarted -> SmartProxy.PORT
-                remoteStarted -> SingBoxConfig.LISTEN_PORT
+                remoteStarted -> RemoteVpn.listenPort
                 else -> SOCKS_PORT
             }
             val yaml = buildString {
