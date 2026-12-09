@@ -350,9 +350,7 @@ object RemoteVpn {
     }
 
     private fun killOrphaned(context: Context) {
-        val current = process?.takeIf { it.isAlive }?.pid()
         for (pid in singBoxPids(context)) {
-            if (pid.toLong() == current) continue
             runCatching { android.os.Process.killProcess(pid) }
                 .onSuccess { LogBus.w("VPN", "Убит осиротевший sing-box pid=$pid") }
         }
