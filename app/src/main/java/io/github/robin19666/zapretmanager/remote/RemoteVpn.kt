@@ -548,6 +548,23 @@ object RemoteVpn {
             report.appendLine("Внимание: VPN включён, но byedpi не слушает — сервис :native упал")
         }
         report.appendLine(profileSummary(settings))
+        val mode = when {
+            settings.remoteVpnAllTraffic -> "весь трафик → VPN"
+            settings.remoteVpnPerConnection -> "per-connection: byedpi → VPN"
+            settings.remoteVpnAuto -> "AUTO: byedpi → VPN"
+            else -> "split: выбранные сервисы/домены → VPN"
+        }
+        val selected = SingBoxConfig.selectedDomains(context, settings)
+        report.appendLine("Режим: $mode")
+        report.appendLine("Сервисы: ${settings.remoteVpnServices.ifBlank { "-" }}")
+        report.appendLine("Свои домены: ${settings.remoteVpnDomains.ifBlank { "-" }}")
+        report.appendLine("Доменов в правилах: ${selected.size}")
+        if (!settings.remoteVpnAllTraffic && selected.isEmpty()) {
+            report.appendLine("Внимание: не выбран ни один сервис/домен — VPN в split не используется")
+        }
+        if (settings.remoteVpnAuto && !settings.remoteVpnAllTraffic) {
+            report.appendLine("AUTO сначала пробует byedpi; для гарантированного VPN выключи AUTO")
+        }
         val active = profiles.filter { it.supportedBySingBox }
             .firstOrNull { it.id == settings.remoteVpnActiveId }
             ?: profiles.firstOrNull { it.supportedBySingBox }

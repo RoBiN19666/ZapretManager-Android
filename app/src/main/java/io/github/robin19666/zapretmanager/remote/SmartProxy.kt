@@ -39,9 +39,12 @@ object SmartProxy {
     private enum class Route { BYEDPI, REMOTE, AUTO }
 
     private data class Target(val host: String, val port: Int)
+    private data class Sniff(val host: String?, val bytes: ByteArray)
     private data class UdpTarget(val host: String, val port: Int, val data: ByteArray)
 
     private data class Config(val mode: Mode, val suffixes: List<String>) {
+        val needsSniff: Boolean get() = mode != Mode.ALL && suffixes.isNotEmpty()
+
         fun selected(host: String): Boolean {
             val lower = host.lowercase()
             return suffixes.any { lower == it || lower.endsWith(".$it") }
@@ -153,37 +156,165 @@ object SmartProxy {
     }
 
     private fun handleConnect(client: Socket, output: DataOutputStream, target: Target) {
-        val host = target.host.lowercase()
-        when (config.tcpRoute(target.host)) {
-            Route.REMOTE -> openAndRelay(client, output, remotePort, target)
-            Route.BYEDPI -> openAndRelay(client, output, byedpiPort, target)
+        // Клиент ждёт SOCKS-ответ до отправки TLS/HTTP, поэтому сначала
+        // подтверждаем CONNECT, затем sniff'им первый блок и выбираем upstream.
+        reply(output, 0)
+        val sniff = when {
+            !config.needsSniff -> Sniff(null, ByteArray(0))
+            !SingBoxConfig.isNumericHost(target.host) -> Sniff(null, ByteArray(0))
+            else -> sniffClient(client)
+        }
+        val routeHost = sniff.host ?: target.host
+        when (config.tcpRoute(routeHost)) {
+            Route.REMOTE -> openAndRelay(client, remotePort, target, sniff.bytes)
+            Route.BYEDPI -> openAndRelay(client, byedpiPort, target, sniff.bytes)
             Route.AUTO -> {
-                if ((failedUntil[host] ?: 0L) > System.currentTimeMillis()) {
-                    openAndRelay(client, output, remotePort, target)
+                if ((failedUntil[routeHost.lowercase()] ?: 0L) > System.currentTimeMillis()) {
+                    openAndRelay(client, remotePort, target, sniff.bytes)
                     return
                 }
                 val fast = connectUpstream(byedpiPort, target)
                 if (fast == null) {
-                    failedUntil[host] = System.currentTimeMillis() + FAIL_CACHE_MS
-                    openAndRelay(client, output, remotePort, target)
+                    failedUntil[routeHost.lowercase()] = System.currentTimeMillis() + FAIL_CACHE_MS
+                    openAndRelay(client, remotePort, target, sniff.bytes)
                 } else {
-                    reply(output, 0)
-                    autoRelay(client, fast, target)
+                    val sent = runCatching {
+                        if (sniff.bytes.isNotEmpty()) {
+                            fast.getOutputStream().write(sniff.bytes)
+                            fast.getOutputStream().flush()
+                        }
+                    }.isSuccess
+                    if (!sent) {
+                        closeQuietly(fast)
+                        failedUntil[routeHost.lowercase()] = System.currentTimeMillis() + FAIL_CACHE_MS
+                        openAndRelay(client, remotePort, target, sniff.bytes)
+                    } else {
+                        autoRelay(client, fast, target, routeHost, sniff.bytes)
+                    }
                 }
             }
         }
     }
 
-    private fun openAndRelay(client: Socket, output: DataOutputStream, port: Int, target: Target) {
+    private fun openAndRelay(
+        client: Socket,
+        port: Int,
+        target: Target,
+        initial: ByteArray = ByteArray(0),
+    ) {
         val upstream = connectUpstream(port, target)
         if (upstream == null) {
-            reply(output, 5)
             closeQuietly(client)
         } else {
-            reply(output, 0)
+            if (initial.isNotEmpty()) {
+                runCatching {
+                    upstream.getOutputStream().write(initial)
+                    upstream.getOutputStream().flush()
+                }
+            }
             relay(client, upstream)
         }
     }
+
+    /**
+     * Читает первый блок клиента и вытаскивает SNI/Host. Для TLS/HTTP клиент
+     * присылает его сразу; для остальных протоколов ждём недолго и идём по IP.
+     */
+    private fun sniffClient(client: Socket): Sniff {
+        return try {
+            client.soTimeout = 500
+            val buffer = ByteArray(4_096)
+            val read = client.getInputStream().read(buffer)
+            if (read <= 0) {
+                Sniff(null, ByteArray(0))
+            } else {
+                val bytes = buffer.copyOf(read)
+                Sniff(parseSni(bytes) ?: parseHttpHost(bytes), bytes)
+            }
+        } catch (_: SocketTimeoutException) {
+            Sniff(null, ByteArray(0))
+        } catch (_: IOException) {
+            Sniff(null, ByteArray(0))
+        } finally {
+            runCatching { client.soTimeout = 0 }
+        }
+    }
+
+    internal fun parseSni(data: ByteArray): String? {
+        if (data.size < 43) return null
+        if (data[0] != 0x16.toByte() || data[1] != 0x03.toByte()) return null
+        val recordEnd = minOf(data.size, 5 + u16(data, 3))
+        var p = 5
+        if (p + 4 > recordEnd || data[p] != 0x01.toByte()) return null
+        val handshakeLength = (u16(data, p + 1) shl 8) or (data[p + 3].toInt() and 0xFF)
+        val handshakeEnd = minOf(recordEnd, p + 4 + handshakeLength)
+        p += 4
+        if (p + 2 + 32 > handshakeEnd) return null
+        p += 2 + 32
+        if (p >= handshakeEnd) return null
+        val sessionLength = data[p].toInt() and 0xFF
+        p += 1 + sessionLength
+        if (p + 2 > handshakeEnd) return null
+        val cipherLength = u16(data, p)
+        p += 2 + cipherLength
+        if (p >= handshakeEnd) return null
+        val compressionLength = data[p].toInt() and 0xFF
+        p += 1 + compressionLength
+        if (p + 2 > handshakeEnd) return null
+        val extensionsLength = u16(data, p)
+        p += 2
+        val extensionsEnd = minOf(handshakeEnd, p + extensionsLength)
+        while (p + 4 <= extensionsEnd) {
+            val type = u16(data, p)
+            val length = u16(data, p + 2)
+            p += 4
+            if (p + length > extensionsEnd) break
+            if (type == 0) {
+                var q = p
+                if (q + 2 > p + length) break
+                val listLength = u16(data, q)
+                q += 2
+                val listEnd = minOf(p + length, q + listLength)
+                while (q + 3 <= listEnd) {
+                    val nameType = data[q].toInt() and 0xFF
+                    val nameLength = u16(data, q + 1)
+                    q += 3
+                    if (nameType == 0 && q + nameLength <= listEnd) {
+                        return String(data, q, nameLength, Charsets.UTF_8)
+                    }
+                    q += nameLength
+                }
+            }
+            p += length
+        }
+        return null
+    }
+
+    internal fun parseHttpHost(data: ByteArray): String? {
+        val text = String(data, 0, minOf(data.size, 2_048), Charsets.ISO_8859_1)
+        val first = text.lineSequence().firstOrNull() ?: return null
+        if (!first.startsWith("GET ") &&
+            !first.startsWith("POST ") &&
+            !first.startsWith("HEAD ") &&
+            !first.startsWith("PUT ") &&
+            !first.startsWith("OPTIONS ") &&
+            !first.startsWith("CONNECT ")
+        ) {
+            return null
+        }
+        val hostLine = text.lineSequence()
+            .firstOrNull { it.startsWith("Host:", ignoreCase = true) }
+            ?: return null
+        return hostLine.substringAfter(':')
+            .trim()
+            .substringBefore('/')
+            .substringBefore(' ')
+            .substringBefore(':')
+            .takeIf { it.isNotBlank() }
+    }
+
+    private fun u16(data: ByteArray, index: Int): Int =
+        ((data[index].toInt() and 0xFF) shl 8) or (data[index + 1].toInt() and 0xFF)
 
     // ---- SOCKS5 -------------------------------------------------------------
 
@@ -323,13 +454,20 @@ object SmartProxy {
 
     // ---- per-connection AUTO ------------------------------------------------
 
-    private fun autoRelay(client: Socket, fast: Socket, target: Target) {
+    private fun autoRelay(
+        client: Socket,
+        fast: Socket,
+        target: Target,
+        routeHost: String,
+        initial: ByteArray,
+    ) {
         try {
             fast.soTimeout = FALLBACK_MS.toInt()
             client.soTimeout = 30
             val pending = ByteArrayOutputStream()
             var first: ByteArray? = null
             var commitFast = false
+            var fastFailed = false
             val deadline = System.currentTimeMillis() + FALLBACK_MS
             val buffer = ByteArray(16 * 1024)
             while (System.currentTimeMillis() < deadline) {
@@ -351,29 +489,51 @@ object SmartProxy {
                 }
                 try {
                     val read = fast.getInputStream().read(buffer)
-                    if (read < 0) break
+                    if (read < 0) {
+                        fastFailed = true
+                        break
+                    }
                     if (read > 0) {
                         first = buffer.copyOf(read)
+                        // TLS alert от byedpi — это уже отказ, а не рабочий
+                        // транспорт: пробуем remote, иначе клиент получал бы
+                        // alert и соединение рвалось без fallback.
+                        if (first.size >= 2 &&
+                            first[0] == 0x15.toByte() &&
+                            first[1] == 0x03.toByte()
+                        ) {
+                            first = null
+                            fastFailed = true
+                        }
                         break
                     }
                 } catch (_: SocketTimeoutException) {
+                } catch (_: IOException) {
+                    // RST/EOF от byedpi: раньше внешний catch просто закрывал
+                    // клиента, и per-connection не переключался на VPN.
+                    fastFailed = true
+                    break
                 }
                 Thread.sleep(8)
             }
             fast.soTimeout = 0
             client.soTimeout = 0
-            if (first != null || commitFast) {
-                failedUntil.remove(target.host.lowercase())
+            if (!fastFailed && (first != null || commitFast)) {
+                failedUntil.remove(routeHost.lowercase())
                 if (pending.size() > 0) fast.getOutputStream().write(pending.toByteArray())
                 relay(client, fast, first)
             } else {
                 closeQuietly(fast)
-                failedUntil[target.host.lowercase()] = System.currentTimeMillis() + FAIL_CACHE_MS
+                failedUntil[routeHost.lowercase()] = System.currentTimeMillis() + FAIL_CACHE_MS
                 val remote = connectUpstream(remotePort, target)
                 if (remote == null) {
                     closeQuietly(client)
                 } else {
+                    if (initial.isNotEmpty()) {
+                        remote.getOutputStream().write(initial)
+                    }
                     if (pending.size() > 0) remote.getOutputStream().write(pending.toByteArray())
+                    remote.getOutputStream().flush()
                     relay(client, remote)
                 }
             }

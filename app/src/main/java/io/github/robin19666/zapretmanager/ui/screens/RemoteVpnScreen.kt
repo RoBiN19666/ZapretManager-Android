@@ -679,6 +679,14 @@ fun RemoteVpnScreen(vm: ZmViewModel, onBack: () -> Unit) {
                     enabled = !settings.remoteVpnAllTraffic,
                     onCheckedChange = { vm.setRemoteAuto(it) },
                 )
+                if (settings.remoteVpnAuto && !settings.remoteVpnAllTraffic) {
+                    Text(
+                        stringResource(R.string.vpn_auto_hint),
+                        fontSize = 10.sp,
+                        color = ZmColors.textSecondary,
+                        modifier = Modifier.padding(start = 4.dp, top = 2.dp, bottom = 6.dp),
+                    )
+                }
                 SwitchRow(
                     title = stringResource(R.string.vpn_per_connection),
                     subtitle = stringResource(R.string.vpn_per_connection_sub),

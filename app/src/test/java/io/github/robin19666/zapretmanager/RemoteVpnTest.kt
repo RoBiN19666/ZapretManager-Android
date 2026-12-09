@@ -556,6 +556,37 @@ class RemoteVpnTest {
     }
 
     @Test
+    fun splitModeSniffsDomainBeforeDomainRules() {
+        val profile = RemoteVpnProfile(
+            id = "split",
+            name = "Split",
+            protocol = "vless",
+            server = "example.com",
+            port = 443,
+            uuid = "123e4567-e89b-12d3-a456-426614174000",
+            tls = true,
+            sni = "example.com",
+            transport = "ws",
+            path = "/ws",
+        )
+        val settings = AppSettings(
+            remoteVpnEnabled = true,
+            remoteVpnActiveId = "split",
+            remoteVpnAuto = false,
+            remoteVpnAllTraffic = false,
+            remoteVpnDomains = "youtube.com",
+        )
+        val root = JSONObject(SingBoxConfig.build(context, settings, listOf(profile))!!)
+        val rules = root.getJSONObject("route").getJSONArray("rules")
+        assertEquals("sniff", rules.getJSONObject(1).getString("action"))
+        assertEquals("proxy", rules.getJSONObject(2).getString("outbound"))
+        assertEquals(
+            "youtube.com",
+            rules.getJSONObject(2).getJSONArray("domain_suffix").getString(0),
+        )
+    }
+
+    @Test
     fun dnsForSingBoxUsesLocalForwarderInsteadOfSingleDoH() {
         val profile = RemoteVpnProfile(
             id = "p1",

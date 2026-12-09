@@ -96,6 +96,16 @@ object SingBoxConfig {
                 .put("port", 53)
                 .put("outbound", "byedpi"),
         )
+        // hev отдаёт в SOCKS уже IP, поэтому domain_suffix без sniff не
+        // срабатывает: весь трафик уходил в final=byedpi. Sniff вытаскивает
+        // SNI/Host из TLS/HTTP и только после этого применяет доменные правила.
+        if (!settings.remoteVpnAllTraffic) {
+            rules.put(
+                JSONObject()
+                    .put("action", "sniff")
+                    .put("timeout", "300ms"),
+            )
+        }
         if (groups.isNotEmpty()) {
             groups.forEach { group ->
                 val tag = "auto-${group.id}"

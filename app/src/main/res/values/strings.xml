@@ -556,6 +556,7 @@
     <string name="vpn_cancel">Отмена</string>
     <string name="vpn_auto">Сначала byedpi, VPN при сбое</string>
     <string name="vpn_auto_sub">Для каждого сервиса проверяется byedpi; remote включается, только если проверка не прошла</string>
+    <string name="vpn_auto_hint">AUTO сначала пробует byedpi. Если нужен VPN для выбранных сервисов всегда — выключи AUTO.</string>
     <string name="vpn_my_profiles">Мои профили</string>
     <string name="vpn_ping_all">TCP-пинг всех</string>
     <string name="vpn_ping_note">Пинг показывает только TCP-доступность сервера, а не задержку через VPN. HAPP обычно измеряет запрос через сам прокси — поэтому там цифры выше.</string>
