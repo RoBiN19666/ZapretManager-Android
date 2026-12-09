@@ -2,6 +2,7 @@ package io.github.robin19666.zapretmanager.remote
 
 import android.content.Context
 import io.github.robin19666.zapretmanager.core.AppSettings
+import io.github.robin19666.zapretmanager.core.EngineMemory
 import io.github.robin19666.zapretmanager.core.LogBus
 import io.github.robin19666.zapretmanager.core.Ports
 import java.io.DataInputStream
@@ -42,7 +43,7 @@ object RemoteVpn {
     fun startFromSettings(context: Context, settings: AppSettings): Boolean {
         if (!settings.remoteVpnEnabled) return false
         // Старый процесс/форвардер не должны пережить перезапуск.
-        stop()
+        stop(context)
         val profiles = RemoteVpnStore.profiles(settings.remoteVpnProfiles)
         if (profiles.isEmpty()) {
             LogBus.w("VPN", "Remote VPN включён, но профилей нет")
@@ -91,7 +92,7 @@ object RemoteVpn {
 
     fun startRemoteOnly(context: Context, settings: AppSettings): Boolean {
         if (!settings.remoteVpnEnabled) return false
-        stop()
+        stop(context)
         val profiles = RemoteVpnStore.profiles(settings.remoteVpnProfiles)
         if (profiles.isEmpty()) return false
         val resolved = resolveServers(profilesToResolve(settings, profiles, autoUsesAll = false))
@@ -313,9 +314,48 @@ object RemoteVpn {
         process?.isAlive == true && Ports.isListening(listenPort)
 
     /** Останавливает и sing-box, и DNS-форвардер (полная остановка VPN). */
-    fun stop() {
+    fun stop(context: Context? = null) {
         stopProcess()
         stopDnsForwarder()
+        if (context != null) killOrphaned(context)
+    }
+
+    /**
+     * PID всех процессов sing-box этого приложения.
+     *
+     * После убийства `:native` (OEM, OOM) дочерний sing-box может пережить
+     * родителя и остаться на старом порту. Такой процесс не обслуживает VPN,
+     * но диагностика видит «порт слушает» и путает картину. Перед новым
+     * запуском (и при штатной остановке) убиваем всё, что не является текущим
+     * процессом.
+     */
+    private fun singBoxPids(context: Context): List<Int> {
+        val pids = mutableListOf<Int>()
+        val entries = runCatching { File("/proc").listFiles() }.getOrNull() ?: return pids
+        for (entry in entries) {
+            val pid = entry.name.toIntOrNull() ?: continue
+            if (pid == android.os.Process.myPid()) continue
+            val cmdline = runCatching {
+                File(entry, "cmdline")
+                    .readBytes()
+                    .toString(Charsets.UTF_8)
+                    .replace('\u0000', ' ')
+                    .trim()
+            }.getOrNull() ?: continue
+            if (cmdline.contains("libsingbox.so") && cmdline.contains(context.packageName)) {
+                pids += pid
+            }
+        }
+        return pids
+    }
+
+    private fun killOrphaned(context: Context) {
+        val current = process?.takeIf { it.isAlive }?.pid()
+        for (pid in singBoxPids(context)) {
+            if (pid.toLong() == current) continue
+            runCatching { android.os.Process.killProcess(pid) }
+                .onSuccess { LogBus.w("VPN", "Убит осиротевший sing-box pid=$pid") }
+        }
     }
 
     /** Останавливает только процесс sing-box; форвардер переживает probe-фазу. */
@@ -353,9 +393,12 @@ object RemoteVpn {
             append(if (active.reality) "/reality" else if (active.tls) "/tls" else "/plain")
             append(" | ${active.server}:${active.port}")
             append(" | sni=${active.sni}")
+            append(" | host=${SingBoxConfig.effectiveHost(active).ifBlank { "-" }}")
+            append(" | path=${active.path.ifBlank { "/" }}")
             if (active.alpn.isNotEmpty()) append(" | alpn=${active.alpn.joinToString(",")}")
             if (active.flow.isNotBlank()) append(" | flow=${active.flow}")
             append(" | uuid=${active.uuid.isNotBlank()} pass=${active.password.length}")
+            if (active.allowInsecure) append(" | insecure")
             if (active.obfs.isNotBlank()) append(" | obfs=${active.obfs}")
         }
     }
@@ -492,6 +535,20 @@ object RemoteVpn {
         report.appendLine("Существует: ${binary.isFile}, размер: ${binary.length()}")
         report.appendLine("Исполняемый: ${binary.canExecute()}")
         report.appendLine("Порт ${listenPort} (последний запуск): ${Ports.isListening(listenPort)}")
+        val dpiWanted = EngineMemory.dpiWanted(context)
+        val byedpiUp = Ports.isListening(1080)
+        val singBox = singBoxPids(context)
+        report.appendLine(
+            "VPN-сервис: ${if (dpiWanted) "включён" else "выключен"} | byedpi 1080: $byedpiUp" +
+                " | процессов sing-box: ${singBox.size}" +
+                (if (singBox.isNotEmpty()) " (pid ${singBox.joinToString(",")})" else ""),
+        )
+        if (!dpiWanted && Ports.isListening(listenPort)) {
+            report.appendLine("Внимание: порт $listenPort слушает старый sing-box, VPN выключен")
+        }
+        if (dpiWanted && !byedpiUp) {
+            report.appendLine("Внимание: VPN включён, но byedpi не слушает — сервис :native упал")
+        }
         report.appendLine(profileSummary(settings))
         val active = profiles.filter { it.supportedBySingBox }
             .firstOrNull { it.id == settings.remoteVpnActiveId }
@@ -502,8 +559,12 @@ object RemoteVpn {
                 val ip = resolveServers(listOf(active))[host]
                 report.appendLine("DNS $host: ${ip ?: "не разрешается"}")
             }
+            report.appendLine("TCP до сервера $host:${active.port}: ${probeDirect(host, active.port)}")
         }
         report.appendLine("TCP через byedpi 1080: ${probeSocks("www.gstatic.com", 443, 1080)}")
+        if (!dpiWanted) {
+            report.appendLine("(VPN выключен: проверки через $listenPort ожидаемо false)")
+        }
         val lastError = readError(context)
         if (lastError.isNotBlank()) report.appendLine("Последняя ошибка: ${lastError.take(700)}")
         report.appendLine("TCP напрямую: ${probeDirect("1.1.1.1", 443)}")

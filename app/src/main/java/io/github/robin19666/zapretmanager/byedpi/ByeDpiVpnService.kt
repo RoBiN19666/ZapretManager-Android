@@ -268,7 +268,7 @@ class ByeDpiVpnService : VpnService() {
                         )
                         if (!smartStarted) {
                             LogBus.w("VPN", "per-connection роутер не стартовал — возвращаю AUTO")
-                            RemoteVpn.stop()
+                            RemoteVpn.stop(this)
                             remoteStarted = RemoteVpn.startFromSettings(this, settings)
                         }
                     }
@@ -432,7 +432,7 @@ class ByeDpiVpnService : VpnService() {
         EngineMemory.setDpiWanted(this, false)
         KeepAlive.ensure(this)
         runCatching { SmartProxy.stop() }
-        runCatching { RemoteVpn.stop() }
+        runCatching { RemoteVpn.stop(this) }
         runCatching { Native.stopTunnel() }
         runCatching { Native.stopByedpi() }
         runCatching { tun?.close() }
@@ -471,7 +471,20 @@ class ByeDpiVpnService : VpnService() {
         // Здесь нельзя ждать потоки: сервис уничтожается, процесс всё равно завершится.
         runCatching { tun?.close() }
         tun = null
-        if (!wasStopping) KeepAlive.scheduleSoon(this)
+        if (!wasStopping) {
+            KeepAlive.scheduleSoon(this)
+            // Штатный cleanup() не вызывался: система/OEM убивает сервис. Дочерние
+            // процессы (byedpi, sing-box, hev) могут пережить родителя, поэтому
+            // добиваем их в фоне; при следующем старте их всё равно подчистит
+            // RemoteVpn.stop(context).
+            val app = applicationContext
+            Thread({
+                runCatching { SmartProxy.stop() }
+                runCatching { RemoteVpn.stop(app) }
+                runCatching { Native.stopTunnel() }
+                runCatching { Native.stopByedpi() }
+            }, "zm-native-cleanup").start()
+        }
         super.onDestroy()
     }
 

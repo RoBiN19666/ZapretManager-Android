@@ -400,8 +400,9 @@ object SingBoxConfig {
         if (type == "tcp") return JSONObject().put("type", "tcp")
         if (type == "ws") {
             val ws = JSONObject().put("type", "ws").put("path", profile.path.ifBlank { "/" })
-            if (profile.host.isNotBlank()) {
-                ws.put("headers", JSONObject().put("Host", profile.host))
+            val host = effectiveHost(profile)
+            if (host.isNotBlank()) {
+                ws.put("headers", JSONObject().put("Host", host))
             }
             return ws
         }
@@ -414,14 +415,29 @@ object SingBoxConfig {
             val upgrade = JSONObject()
                 .put("type", "httpupgrade")
                 .put("path", profile.path.ifBlank { "/" })
-            if (profile.host.isNotBlank()) upgrade.put("host", profile.host)
+            val host = effectiveHost(profile)
+            if (host.isNotBlank()) upgrade.put("host", host)
             return upgrade
         }
         if (type == "http") {
             val http = JSONObject().put("type", "http").put("path", profile.path.ifBlank { "/" })
-            if (profile.host.isNotBlank()) http.put("host", JSONArray().put(profile.host))
+            val host = effectiveHost(profile)
+            if (host.isNotBlank()) http.put("host", JSONArray().put(host))
             return http
         }
         return JSONObject().put("type", type)
     }
+
+    /**
+     * HTTP Host для WS/HTTP-транспортов.
+     *
+     * `server` в конфиге может быть заменён на IP (предварительный резолв), и
+     * тогда без явного `host` sing-box отправил бы `Host: <IP>`. Многие
+     * WS-серверы проверяют домен, поэтому по умолчанию берём SNI или исходное
+     * имя сервера. Явный `host` из ссылки всегда важнее.
+     */
+    internal fun effectiveHost(profile: RemoteVpnProfile): String =
+        profile.host.trim().ifBlank {
+            profile.sni.trim().ifBlank { normalizeServerHost(profile.server) }
+        }
 }

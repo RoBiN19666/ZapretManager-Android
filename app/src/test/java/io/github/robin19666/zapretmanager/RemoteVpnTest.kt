@@ -416,6 +416,102 @@ class RemoteVpnTest {
     }
 
     @Test
+    fun webSocketWithoutHostUsesSniInsteadOfResolvedIp() {
+        val profile = RemoteVpnProfile(
+            id = "wss",
+            name = "WSS",
+            protocol = "vless",
+            server = "example.com",
+            port = 443,
+            uuid = "123e4567-e89b-12d3-a456-426614174000",
+            tls = true,
+            sni = "cdn.example.com",
+            transport = "ws",
+            path = "/ws",
+        )
+        val settings = AppSettings(
+            remoteVpnEnabled = true,
+            remoteVpnActiveId = "wss",
+            remoteVpnAuto = false,
+        )
+        val root = JSONObject(
+            SingBoxConfig.build(
+                context,
+                settings,
+                listOf(profile),
+                resolvedServers = mapOf("example.com" to "1.2.3.4"),
+            )!!,
+        )
+        val outbounds = root.getJSONArray("outbounds")
+        val remote = (0 until outbounds.length())
+            .map { outbounds.getJSONObject(it) }
+            .first { it.optString("tag") == "remote-wss" }
+        assertEquals("1.2.3.4", remote.getString("server"))
+        assertEquals(
+            "cdn.example.com",
+            remote.getJSONObject("transport").getJSONObject("headers").getString("Host"),
+        )
+    }
+
+    @Test
+    fun webSocketExplicitHostStillWinsOverSni() {
+        val profile = RemoteVpnProfile(
+            id = "wss2",
+            name = "WSS2",
+            protocol = "vless",
+            server = "example.com",
+            port = 443,
+            uuid = "123e4567-e89b-12d3-a456-426614174000",
+            tls = true,
+            sni = "cdn.example.com",
+            transport = "ws",
+            path = "/ws",
+            host = "ws.example.com",
+        )
+        val settings = AppSettings(
+            remoteVpnEnabled = true,
+            remoteVpnActiveId = "wss2",
+            remoteVpnAuto = false,
+        )
+        val root = JSONObject(SingBoxConfig.build(context, settings, listOf(profile))!!)
+        val outbounds = root.getJSONArray("outbounds")
+        val remote = (0 until outbounds.length())
+            .map { outbounds.getJSONObject(it) }
+            .first { it.optString("tag") == "remote-wss2" }
+        assertEquals(
+            "ws.example.com",
+            remote.getJSONObject("transport").getJSONObject("headers").getString("Host"),
+        )
+    }
+
+    @Test
+    fun httpUpgradeWithoutHostUsesSni() {
+        val profile = RemoteVpnProfile(
+            id = "up",
+            name = "Upgrade",
+            protocol = "vless",
+            server = "example.com",
+            port = 443,
+            uuid = "123e4567-e89b-12d3-a456-426614174000",
+            tls = true,
+            sni = "cdn.example.com",
+            transport = "httpupgrade",
+            path = "/up",
+        )
+        val settings = AppSettings(
+            remoteVpnEnabled = true,
+            remoteVpnActiveId = "up",
+            remoteVpnAuto = false,
+        )
+        val root = JSONObject(SingBoxConfig.build(context, settings, listOf(profile))!!)
+        val outbounds = root.getJSONArray("outbounds")
+        val remote = (0 until outbounds.length())
+            .map { outbounds.getJSONObject(it) }
+            .first { it.optString("tag") == "remote-up" }
+        assertEquals("cdn.example.com", remote.getJSONObject("transport").getString("host"))
+    }
+
+    @Test
     fun rawTransportAliasBecomesPlainTcp() {
         val profile = RemoteVpnProfile(
             id = "raw",
