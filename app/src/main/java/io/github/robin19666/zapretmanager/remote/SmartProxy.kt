@@ -53,7 +53,8 @@ object SmartProxy {
             else -> Route.BYEDPI
         }
 
-        fun udpRemote(host: String): Boolean = when {
+        fun udpRemote(host: String, port: Int): Boolean = when {
+            port == 53 -> false
             mode == Mode.ALL -> true
             selected(host) -> true
             else -> false
@@ -401,7 +402,7 @@ object SmartProxy {
                 }
                 clientAddress = InetSocketAddress(packet.address, packet.port)
                 val target = parseUdp(packet.data, packet.length) ?: continue
-                val remote = config.udpRemote(target.host)
+                val remote = config.udpRemote(target.host, target.port)
                 val port = if (remote) remotePort else byedpiPort
                 val relay = relays[port] ?: runCatching {
                     UdpRelay(port, udp) { clientAddress }

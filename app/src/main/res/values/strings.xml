@@ -540,7 +540,7 @@
     <string name="vpn_multiple_added">Добавлено профилей: %1$d</string>
     <string name="vpn_duplicate">Такие профили уже есть</string>
     <string name="vpn_links_hint">Можно вставить несколько ссылок, по одной на строку</string>
-    <string name="vpn_ping">Пинг</string>
+    <string name="vpn_ping">TCP-пинг</string>
     <string name="vpn_ping_result">%1$d мс</string>
     <string name="vpn_ping_fail">нет ответа</string>
     <string name="vpn_rename">Переименовать профиль</string>
@@ -550,7 +550,8 @@
     <string name="vpn_auto">Сначала byedpi, VPN при сбое</string>
     <string name="vpn_auto_sub">Для каждого сервиса проверяется byedpi; remote включается, только если проверка не прошла</string>
     <string name="vpn_my_profiles">Мои профили</string>
-    <string name="vpn_ping_all">Пинговать все</string>
+    <string name="vpn_ping_all">TCP-пинг всех</string>
+    <string name="vpn_ping_note">Пинг показывает только TCP-доступность сервера, а не задержку через VPN. HAPP обычно измеряет запрос через сам прокси — поэтому там цифры выше.</string>
     <string name="vpn_traffic">Трафик</string>
     <string name="vpn_auto_update">Автообновление — %1$d ч.</string>
     <string name="vpn_make_active">Сделать активным</string>

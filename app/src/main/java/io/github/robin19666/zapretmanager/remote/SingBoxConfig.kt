@@ -79,6 +79,13 @@ object SingBoxConfig {
         val route = JSONObject()
             .put("final", if (settings.remoteVpnAllTraffic) "proxy" else "byedpi")
         val rules = JSONArray()
+        // DNS всегда через byedpi: часть VPN-серверов не умеет UDP, и тогда
+        // «весь трафик через VPN» оставлял устройство без DNS.
+        rules.put(
+            JSONObject()
+                .put("port", 53)
+                .put("outbound", "byedpi"),
+        )
         if (groups.isNotEmpty()) {
             groups.forEach { group ->
                 val tag = "auto-${group.id}"

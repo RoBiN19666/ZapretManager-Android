@@ -540,7 +540,7 @@
     <string name="vpn_multiple_added">Profiles added: %1$d</string>
     <string name="vpn_duplicate">These profiles already exist</string>
     <string name="vpn_links_hint">Paste multiple links, one per line</string>
-    <string name="vpn_ping">Ping</string>
+    <string name="vpn_ping">TCP ping</string>
     <string name="vpn_ping_result">%1$d ms</string>
     <string name="vpn_ping_fail">no response</string>
     <string name="vpn_rename">Rename profile</string>
@@ -550,7 +550,8 @@
     <string name="vpn_auto">byedpi first, VPN on failure</string>
     <string name="vpn_auto_sub">byedpi is checked per service; remote is used only when the check fails</string>
     <string name="vpn_my_profiles">My profiles</string>
-    <string name="vpn_ping_all">Ping all</string>
+    <string name="vpn_ping_all">TCP ping all</string>
+    <string name="vpn_ping_note">Ping only shows TCP reachability of the server, not latency through the VPN. HAPP usually measures a request through the proxy, so its numbers are higher.</string>
     <string name="vpn_traffic">Traffic</string>
     <string name="vpn_auto_update">Auto-update — %1$d h</string>
     <string name="vpn_make_active">Make active</string>

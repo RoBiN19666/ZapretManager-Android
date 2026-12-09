@@ -697,6 +697,12 @@ fun RemoteVpnScreen(vm: ZmViewModel, onBack: () -> Unit) {
                 color = ZmColors.textSecondary,
                 modifier = Modifier.padding(horizontal = 4.dp),
             )
+            Text(
+                stringResource(R.string.vpn_ping_note),
+                fontSize = 10.sp,
+                color = ZmColors.textSecondary,
+                modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
+            )
         }
     }
 

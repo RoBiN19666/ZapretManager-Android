@@ -23,6 +23,7 @@ import java.net.Socket
 object RemoteVpn {
     private const val BINARY = "libsingbox.so"
     private const val CONFIG_DIR = "remote-vpn"
+    private const val REMOTE_PROBE_TARGET = "www.gstatic.com:443"
     private var process: Process? = null
     private var logThread: Thread? = null
 
@@ -40,8 +41,9 @@ object RemoteVpn {
         return start(
             context,
             config,
+            // DNS/UDP не должен валить весь VPN: DNS маршрутизируется через byedpi.
+            // Проверяем только TCP-путь до remote.
             probeRemote = settings.remoteVpnAllTraffic,
-            probeDns = settings.remoteVpnAllTraffic,
         )
     }
 
@@ -73,6 +75,7 @@ object RemoteVpn {
         val check = runCommand(binary.absolutePath, "check", "-c", config.absolutePath)
         if (!check.startsWith("exit=0")) {
             LogBus.e("VPN", "sing-box check не прошёл: ${check.take(900)}")
+            saveError(context, "check: ${check.take(900)}")
             return false
         }
         val portBusy = Ports.isListening(SingBoxConfig.LISTEN_PORT)
@@ -105,14 +108,17 @@ object RemoteVpn {
                     LogBus.i("VPN", "sing-box слушает ${SingBoxConfig.LISTEN_PORT}")
                     if (probeRemote && !probeSocks("www.gstatic.com", 443)) {
                         LogBus.e("VPN", "VPN поднялся, но тестовое TCP-соединение через него не проходит")
+                        saveError(context, "TCP-проверка через $REMOTE_PROBE_TARGET не прошла")
                         stop()
                         return@runCatching false
                     }
                     if (probeDns && !probeUdpDns()) {
                         LogBus.e("VPN", "VPN поднялся, но DNS/UDP через него не проходит")
+                        saveError(context, "DNS/UDP-проверка через VPN не прошла")
                         stop()
                         return@runCatching false
                     }
+                    saveError(context, "")
                     return@runCatching true
                 }
                 Thread.sleep(150)
@@ -121,10 +127,15 @@ object RemoteVpn {
             val reason = if (!p.isAlive) "процесс завершился, exit=$exit" else "порт не открылся"
             LogBus.e("VPN", "sing-box не запустился: $reason")
             if (output.isNotBlank()) LogBus.e("VPN", "sing-box: ${output.toString().take(700)}")
+            saveError(
+                context,
+                "$reason" + if (output.isNotBlank()) "\n${output.toString().take(900)}" else "",
+            )
             stop()
             false
         }.getOrElse {
             LogBus.e("VPN", "Ошибка запуска sing-box: ${it.javaClass.simpleName}: ${it.message}")
+            saveError(context, "${it.javaClass.simpleName}: ${it.message}")
             stop()
             false
         }
@@ -231,6 +242,21 @@ object RemoteVpn {
         }
     }.getOrDefault(false)
 
+    private fun saveError(context: Context, message: String) {
+        runCatching {
+            val dir = File(context.filesDir, CONFIG_DIR).apply { mkdirs() }
+            File(dir, "last-error.txt").writeText(message.take(2_000))
+        }
+    }
+
+    private fun readError(context: Context): String =
+        runCatching {
+            File(File(context.filesDir, CONFIG_DIR), "last-error.txt")
+                .takeIf { it.isFile }
+                ?.readText()
+                .orEmpty()
+        }.getOrDefault("")
+
     fun diagnostics(context: Context, settings: AppSettings): String {
         val binary = File(context.applicationInfo.nativeLibraryDir, BINARY)
         val report = StringBuilder()
@@ -238,6 +264,8 @@ object RemoteVpn {
         report.appendLine("Существует: ${binary.isFile}, размер: ${binary.length()}")
         report.appendLine("Исполняемый: ${binary.canExecute()}")
         report.appendLine("Порт ${SingBoxConfig.LISTEN_PORT}: ${Ports.isListening(SingBoxConfig.LISTEN_PORT)}")
+        val lastError = readError(context)
+        if (lastError.isNotBlank()) report.appendLine("Последняя ошибка: ${lastError.take(700)}")
         report.appendLine("TCP через ${SingBoxConfig.LISTEN_PORT}: ${probeSocks("www.gstatic.com", 443)}")
         report.appendLine("DNS/UDP через ${SingBoxConfig.LISTEN_PORT}: ${probeUdpDns()}")
         if (!binary.isFile) return report.toString()

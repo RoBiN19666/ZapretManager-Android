@@ -215,7 +215,10 @@ class RemoteVpnTest {
         assertEquals(2080, root.getJSONArray("inbounds").getJSONObject(0).getInt("listen_port"))
         val route = root.getJSONObject("route")
         assertEquals("byedpi", route.getString("final"))
-        val rule = route.getJSONArray("rules").getJSONObject(0)
+        val rules = route.getJSONArray("rules")
+        val rule = (0 until rules.length())
+            .map { rules.getJSONObject(it) }
+            .first { it.optString("outbound") == "proxy" }
         assertEquals("proxy", rule.getString("outbound"))
         assertTrue(rule.getJSONArray("domain_suffix").length() > 0)
     }
@@ -252,7 +255,10 @@ class RemoteVpnTest {
         assertTrue(tags.contains("byedpi"))
         assertTrue(tags.contains("remote-p1"))
         assertTrue(auto.getString("url").startsWith("https://"))
-        val rule = root.getJSONObject("route").getJSONArray("rules").getJSONObject(0)
+        val rules = root.getJSONObject("route").getJSONArray("rules")
+        val rule = (0 until rules.length())
+            .map { rules.getJSONObject(it) }
+            .first { it.optString("outbound") == "auto-youtube" }
         assertEquals("auto-youtube", rule.getString("outbound"))
     }
 }
