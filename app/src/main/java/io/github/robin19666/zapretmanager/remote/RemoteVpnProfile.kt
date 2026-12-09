@@ -34,6 +34,9 @@ data class RemoteVpnProfile(
     val host: String = "",
     val serviceName: String = "",
     val flow: String = "",
+    val alpn: List<String> = emptyList(),
+    val obfs: String = "",
+    val obfsPassword: String = "",
     val allowInsecure: Boolean = false,
 ) {
     val summary: String get() = "$protocol · $server:$port"
@@ -66,6 +69,9 @@ data class RemoteVpnProfile(
         put("host", host)
         put("serviceName", serviceName)
         put("flow", flow)
+        put("alpn", alpn.joinToString(","))
+        put("obfs", obfs)
+        put("obfsPassword", obfsPassword)
         put("allowInsecure", allowInsecure)
     }
 
@@ -96,6 +102,11 @@ data class RemoteVpnProfile(
                 host = json.optString("host"),
                 serviceName = json.optString("serviceName"),
                 flow = json.optString("flow"),
+                alpn = json.optString("alpn").split(',', ' ', '\n')
+                    .map { it.trim() }
+                    .filter { it.isNotEmpty() },
+                obfs = json.optString("obfs"),
+                obfsPassword = json.optString("obfsPassword"),
                 allowInsecure = json.optBoolean("allowInsecure"),
             )
         }
@@ -108,7 +119,8 @@ data class RemoteVpnProfile(
                 link.startsWith("trojan://", true) -> parseTrojan(link)
                 link.startsWith("ss://", true) -> parseShadowsocks(link)
                 link.startsWith("vmess://", true) -> parseVmess(link)
-                link.startsWith("hysteria2://", true) -> parseHysteria2(link)
+                link.startsWith("hysteria2://", true) || link.startsWith("hy2://", true) ->
+                    parseHysteria2(link)
                 else -> null
             }
         }
@@ -169,6 +181,7 @@ data class RemoteVpnProfile(
                 host = hostHeader,
                 serviceName = serviceName,
                 flow = q["flow"].orEmpty(),
+                alpn = alpn(q),
                 allowInsecure = insecure(q),
             )
             if (reality && profile.publicKey.isBlank()) return null
@@ -177,7 +190,7 @@ data class RemoteVpnProfile(
 
         private fun parseTrojan(link: String): RemoteVpnProfile? {
             val uri = runCatching { URI(link) }.getOrNull() ?: return null
-            val password = uri.userInfo?.substringBefore(':') ?: return null
+            val password = uri.userInfo ?: return null
             val host = uri.host ?: return null
             val port = uri.port.takeIf { it in 1..65535 } ?: return null
             val q = query(uri)
@@ -195,6 +208,7 @@ data class RemoteVpnProfile(
                 path = q["path"].orEmpty(),
                 host = q["host"].orEmpty(),
                 serviceName = q["serviceName"].orEmpty(),
+                alpn = alpn(q),
                 allowInsecure = insecure(q),
             )
         }
@@ -252,13 +266,16 @@ data class RemoteVpnProfile(
                 path = json.optString("path"),
                 host = json.optString("host"),
                 serviceName = json.optString("path"),
+                alpn = json.optString("alpn").split(',', ' ')
+                    .map { it.trim() }
+                    .filter { it.isNotEmpty() },
                 allowInsecure = json.optBoolean("allowInsecure"),
             )
         }
 
         private fun parseHysteria2(link: String): RemoteVpnProfile? {
             val uri = runCatching { URI(link) }.getOrNull() ?: return null
-            val password = uri.userInfo?.substringBefore(':') ?: return null
+            val password = uri.userInfo ?: return null
             val host = uri.host ?: return null
             val port = uri.port.takeIf { it in 1..65535 } ?: return null
             val q = query(uri)
@@ -271,6 +288,9 @@ data class RemoteVpnProfile(
                 password = password,
                 tls = true,
                 sni = q["sni"].orEmpty().ifBlank { host },
+                alpn = alpn(q),
+                obfs = q["obfs"].orEmpty(),
+                obfsPassword = q["obfs-password"].orEmpty(),
                 allowInsecure = insecure(q),
             )
         }
@@ -286,7 +306,16 @@ data class RemoteVpnProfile(
         }
 
         private fun decode(value: String): String =
-            runCatching { URLDecoder.decode(value, "UTF-8") }.getOrDefault(value)
+            // '+' в query — литеральный плюс, а не пробел: URLDecoder превращает
+            // его в пробел и может испортить base64 Reality-ключа.
+            runCatching { URLDecoder.decode(value.replace("+", "%2B"), "UTF-8") }
+                .getOrDefault(value)
+
+        private fun alpn(q: Map<String, String>): List<String> =
+            q["alpn"].orEmpty()
+                .split(',', ' ')
+                .map { it.trim() }
+                .filter { it.isNotEmpty() }
 
         private fun insecure(q: Map<String, String>): Boolean =
             q["allowInsecure"] == "1" || q["insecure"] == "1"

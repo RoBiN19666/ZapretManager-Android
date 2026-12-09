@@ -36,6 +36,26 @@ class RemoteVpnTest {
     }
 
     @Test
+    fun keepsPlusInRealityKeyAndReadsAlpn() {
+        val link = "vless://123e4567-e89b-12d3-a456-426614174000@example.com:443" +
+            "?security=reality&sni=example.com&pbk=ab%2Bcd/ef==&sid=01&type=grpc&serviceName=grpc" +
+            "&alpn=h2,http/1.1#R"
+        val profile = RemoteVpnProfile.parseLink(link)!!
+        assertEquals("ab+cd/ef==", profile.publicKey)
+        assertEquals(listOf("h2", "http/1.1"), profile.alpn)
+        assertEquals("grpc", profile.serviceName)
+    }
+
+    @Test
+    fun parsesHysteria2Obfs() {
+        val profile = RemoteVpnProfile.parseLink(
+            "hysteria2://pass@example.com:443?sni=example.com&obfs=salamander&obfs-password=secret#HY",
+        )!!
+        assertEquals("salamander", profile.obfs)
+        assertEquals("secret", profile.obfsPassword)
+    }
+
+    @Test
     fun parsesTrojanWebSocket() {
         val link = "trojan://secret@example.org:8443?security=tls&sni=example.org&type=ws&path=%2Fws&host=cdn.example.org#Work"
         val profile = RemoteVpnProfile.parseLink(link)

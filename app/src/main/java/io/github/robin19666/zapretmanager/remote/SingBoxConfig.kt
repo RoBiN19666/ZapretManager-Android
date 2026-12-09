@@ -252,7 +252,17 @@ object SingBoxConfig {
                 out.put("alter_id", profile.alterId)
                 out.put("security", "auto")
             }
-            "hysteria2" -> out.put("password", profile.password)
+            "hysteria2" -> {
+                out.put("password", profile.password)
+                if (profile.obfs.isNotBlank()) {
+                    out.put(
+                        "obfs",
+                        JSONObject()
+                            .put("type", profile.obfs)
+                            .put("password", profile.obfsPassword),
+                    )
+                }
+            }
             else -> return out
         }
         if (profile.protocol == "shadowsocks") return out
@@ -268,6 +278,10 @@ object SingBoxConfig {
     private fun tls(profile: RemoteVpnProfile, settings: AppSettings): JSONObject {
         val tls = JSONObject().put("enabled", true)
         if (profile.sni.isNotBlank()) tls.put("server_name", profile.sni)
+        val alpn = profile.alpn.ifEmpty {
+            if (profile.transport.equals("grpc", true)) listOf("h2") else emptyList()
+        }
+        if (alpn.isNotEmpty()) tls.put("alpn", JSONArray(alpn))
         // Ссылка сама по себе не может отключить проверку сертификата:
         // только явный переключатель в настройках.
         if (settings.remoteVpnAllowInsecure) {
