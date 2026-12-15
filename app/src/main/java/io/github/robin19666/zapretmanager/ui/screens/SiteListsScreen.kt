@@ -35,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -68,6 +69,7 @@ import io.github.robin19666.zapretmanager.R
 @Composable
 fun SiteListsScreen(vm: ZmViewModel, onBack: () -> Unit) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val settings by vm.settings.collectAsState()
     val dpiState by DpiEngine.state.collectAsState()
     val scope = rememberCoroutineScope()
@@ -90,7 +92,7 @@ fun SiteListsScreen(vm: ZmViewModel, onBack: () -> Unit) {
 
     fun runCheck(id: String, title: String) {
         if (dpiState.phase != EnginePhase.RUNNING) {
-            context.toast(context.getString(R.string.sl_check_off))
+            context.toast(resources.getString(R.string.sl_check_off))
             return
         }
         checkTarget = id to title
@@ -143,7 +145,7 @@ fun SiteListsScreen(vm: ZmViewModel, onBack: () -> Unit) {
                     Spacer(Modifier.height(8.dp))
                     PrimaryButton(stringResource(R.string.sl_update), modifier = Modifier.fillMaxWidth()) {
                         UpdateManager.updateComponent(context, "sites")
-                        context.toast(context.getString(R.string.sl_update_started))
+                        context.toast(resources.getString(R.string.sl_update_started))
                     }
                 }
             }
@@ -251,11 +253,11 @@ fun SiteListsScreen(vm: ZmViewModel, onBack: () -> Unit) {
                     PrimaryButton(stringResource(R.string.sl_save), modifier = Modifier.fillMaxWidth()) {
                         val result = runCatching { SiteLists.save(context, selected, text) }
                             .onSuccess { saved ->
-                                report = context.getString(R.string.sl_saved, saved.summary)
+                                report = resources.getString(R.string.sl_saved, saved.summary)
                                 text = SiteLists.load(context, selected).joinToString("\n")
                                 refresh()
                             }
-                            .onFailure { context.toast(it.message ?: context.getString(R.string.sl_save_failed)) }
+                            .onFailure { context.toast(it.message ?: resources.getString(R.string.sl_save_failed)) }
                         result.getOrNull()
                     }
                     Spacer(Modifier.height(6.dp))
@@ -264,16 +266,16 @@ fun SiteListsScreen(vm: ZmViewModel, onBack: () -> Unit) {
                             val ok = SiteLists.reset(context, selected)
                             text = SiteLists.load(context, selected).joinToString("\n")
                             report = if (ok) {
-                                context.getString(R.string.sl_reset_done)
+                                resources.getString(R.string.sl_reset_done)
                             } else {
-                                context.getString(R.string.sl_reset_missing)
+                                resources.getString(R.string.sl_reset_missing)
                             }
                             refresh()
                         }
                         GhostButton(stringResource(R.string.sl_clear), modifier = Modifier.weight(1f)) {
                             SiteLists.clear(context, selected)
                             text = ""
-                            report = context.getString(R.string.sl_cleared)
+                            report = resources.getString(R.string.sl_cleared)
                             refresh()
                         }
                     }

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name">Zapret Manager</string>
     <string name="tile_label">Zapret</string>
     <string name="channel_tunnel">DPI bypass</string>
@@ -105,7 +105,6 @@
     <string name="strat_save">Save</string>
     <string name="strat_save_empty">Cannot save: arguments are empty</string>
     <string name="strat_saved">Saved: %1$s</string>
-    <string name="strat_results">Test results (%1$d)</string>
     <string name="strat_results_hint">Tap a result to apply that strategy — no need to test again.</string>
     <string name="strat_results_cleared">Test results for this network cleared</string>
     <string name="strat_results_interrupted">The last run did not finish — showing saved results.</string>
@@ -214,7 +213,7 @@
     <string name="set_clear_cache">Clear cache</string>
     <string name="set_freed">Freed %1$s</string>
     <string name="set_backup">Backup</string>
-    <string name="set_backup_note">Settings, custom configurations, lists, network profiles. The archive has no Telegram secret.</string>
+    <string name="set_backup_note">Settings, custom configurations, lists, network profiles. The archive has no Telegram secret and no custom VPN profiles or settings.</string>
     <string name="set_export">Export</string>
     <string name="set_save_backup">Save backup</string>
     <string name="set_backup_ready">Archive ready: %1$s</string>
@@ -228,7 +227,7 @@
     <string name="set_profiles_note">A separate config for every Wi-Fi and carrier. On network change the app switches the strategy itself: instantly when Wi-Fi turns off, with a delay on drop.</string>
     <string name="set_setup_profiles">Set up profiles</string>
     <string name="set_domains">Domains for acceleration</string>
-    <string name="set_domains_note">Domain whitelist: acceleration only for selected sites (like --hostlist in zapret). Changes apply after restarting acceleration.</string>
+    <string name="set_domains_note" tools:ignore="TypographyDashes">Domain whitelist: acceleration only for selected sites (like --hostlist in zapret). Changes apply after restarting acceleration.</string>
     <string name="set_setup_domains">Set up domains</string>
     <string name="set_watchdog">Watchdog</string>
     <string name="set_watchdog_title">Watchdog mode</string>
@@ -347,7 +346,6 @@
     <string name="upd_error">error</string>
     <string name="dlg_vpn_needed">Acceleration cannot start without VPN permission</string>
     <string name="dlg_allow_background">Allow background work</string>
-    <string name="dlg_background_text">Android restricts background apps and may stop connection acceleration or </string>
     <string name="dlg_autostart">Autostart</string>
     <string name="dlg_battery">Battery</string>
     <string name="dlg_later">Later</string>
@@ -368,7 +366,7 @@
     <string name="site_clip">Site check</string>
     <string name="diag_sub">Permissions, engines, ports, updates and network path</string>
     <string name="diag_checking">Checking…</string>
-    <string name="diag_summary">%1$d of %2$d ok, problems: %3$d</string>
+    <string name="diag_summary">%1$d of %2$d OK, problems: %3$d</string>
     <string name="diag_rerun">Run again</string>
     <string name="diag_copy_report">Copy report</string>
     <string name="diag_clip">Diagnostics</string>
@@ -440,7 +438,7 @@
     <string name="sl_clear">Clear</string>
     <string name="sl_cleared">List cleared</string>
     <string name="sl_hint">Duplicates, empty lines and garbage are dropped on save; lines starting with # are comments.</string>
-    <string name="sl_count">%1$d domains</string>
+    <string name="sl_count">Domains: %1$d</string>
     <string name="sl_modified"> · edited manually</string>
     <string name="sl_edit">edit</string>
     <string name="sl_extra_title">Extra lists in bypass</string>
@@ -453,7 +451,7 @@
     <string name="sl_check_title">List check: %1$s</string>
     <string name="sl_check_running">Checking domains through the tunnel…</string>
     <string name="sl_check_empty">No domains to check in this list</string>
-    <string name="sl_check_summary">%1$d of %2$d domains passed TLS</string>
+    <string name="sl_check_summary">TLS passed: %1$d of %2$d</string>
     <string name="sl_check_close">Close</string>
     <string name="sl_strategy_title">Strategy for “%1$s”</string>
     <string name="at_busy">Finish the strategy test first</string>
@@ -461,7 +459,6 @@
     <string name="at_title">Deep auto-tuning</string>
     <string name="at_sub">Iterating byedpi parameters, not ready-made strategies</string>
     <string name="at_scope_title">What is iterated</string>
-    <string name="at_scope">Every variant is checked against YouTube, Discord, Cloudflare and Instagram through the byedpi SOCKS port. A full pass takes 8–12 minutes; you can leave the screen — progress continues in the background. The result is saved for the current network so it survives Wi-Fi ↔ mobile switching.</string>
     <string name="at_preparing">Preparing</string>
     <string name="at_progress">%1$d of %2$d</string>
     <string name="at_ready">Ready to start</string>
@@ -500,7 +497,7 @@
     <string name="power_hint_asus">ZenUI: “Battery → Autostart” and “Power manager → Allow in background”.</string>
     <string name="power_hint_generic">System: “Battery → No restrictions” for this app.</string>
     <string name="hosts_summary_only_empty">whitelist is empty — acceleration works for all</string>
-    <string name="hosts_summary_only_count">acceleration only for %1$d domains</string>
+    <string name="hosts_summary_only_count">Acceleration only for the selected domains (%1$d)</string>
     <string name="hosts_summary_all_empty">acceleration for all domains</string>
     <string name="hosts_summary_all_count">acceleration for all · %1$d in the list</string>
     <string name="tg_regen">New key</string>
@@ -512,7 +509,7 @@
     <string name="vpn_sub">Fallback tunnel for domains that DPI bypass cannot handle</string>
     <string name="vpn_enable">Enable own VPN</string>
     <string name="vpn_enable_sub">Only selected services go through the VPN; the rest stays on byedpi</string>
-    <string name="vpn_unavailable_abi">Not available for this ABI (arm64 required)</string>
+    <string name="vpn_unavailable_abi">Unavailable: the VPN engine is not built for this ABI</string>
     <string name="vpn_no_profiles">Add a profile by link or QR</string>
     <string name="vpn_status_up">VPN process is listening on the local port</string>
     <string name="vpn_status_off">Enabled, starts when acceleration is on</string>
@@ -525,13 +522,12 @@
     <string name="vpn_subscription">Subscription URL</string>
     <string name="vpn_subscription_import">Import subscription</string>
     <string name="vpn_subscription_added">Profiles added: %1$d</string>
-    <string name="vpn_subscription_empty">No profiles found in the subscription</string>
     <string name="vpn_profiles">Profiles (%1$d)</string>
     <string name="vpn_delete">Delete profile</string>
     <string name="vpn_route">What goes through the VPN</string>
     <string name="vpn_route_hint">Select services and lists; everything else stays on byedpi.</string>
     <string name="vpn_all_traffic">All traffic through VPN</string>
-    <string name="vpn_all_traffic_sub">Do not use byedpi for regular domains</string>
+    <string name="vpn_all_traffic_sub">Do not use byedpi for regular domains; DNS also goes through the VPN</string>
     <string name="vpn_custom_domains">Custom domains, comma-separated</string>
     <string name="vpn_save_domains">Save domains</string>
     <string name="vpn_dns">VPN DNS (sing-box)</string>
@@ -540,8 +536,8 @@
     <string name="vpn_balance">Balance servers</string>
     <string name="vpn_balance_sub">urltest picks the fastest profile</string>
     <string name="vpn_allow_insecure">Allow insecure TLS</string>
-    <string name="vpn_allow_insecure_sub">For test servers only; disables certificate verification</string>
-    <string name="vpn_security_note">Keys and links stay on the device. TLS/Reality is verified unless insecure mode is enabled.</string>
+    <string name="vpn_allow_insecure_sub">For test servers only; disables certificate verification for all VPN profiles</string>
+    <string name="vpn_security_note">Keys and links stay on the device and are not included in backups. TLS/Reality is verified unless the global insecure mode is enabled.</string>
     <string name="vpn_bad_link">Could not parse the link</string>
     <string name="vpn_profile_added">Profile added: %1$s</string>
     <string name="vpn_multiple_added">Profiles added: %1$d</string>
@@ -549,7 +545,6 @@
     <string name="vpn_links_hint">Paste multiple links, one per line</string>
     <string name="vpn_ping">TCP ping</string>
     <string name="vpn_ping_result">%1$d ms</string>
-    <string name="vpn_ping_fail">no response</string>
     <string name="vpn_rename">Rename profile</string>
     <string name="vpn_rename_hint">Name</string>
     <string name="vpn_save">Save</string>
@@ -581,6 +576,5 @@
     <string name="vpn_import_action">Import</string>
     <string name="vpn_import_error">Import error</string>
     <string name="vpn_copy">Copy</string>
-    <string name="vpn_diagnostics_copied">Diagnostics copied</string>
     <string name="vpn_expand">Expand profiles</string>
 </resources>

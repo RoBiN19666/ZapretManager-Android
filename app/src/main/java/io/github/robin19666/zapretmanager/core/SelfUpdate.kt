@@ -4,7 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
-import android.net.Uri
+import androidx.core.net.toUri
 import android.os.Build
 import android.provider.Settings as AndroidSettings
 import androidx.core.content.FileProvider
@@ -184,14 +184,10 @@ class ApkUpdater(private val context: Context) {
         return certs.map { Versions.sha256(it.toByteArray()) }.toSet()
     }
 
-    fun canInstall(): Boolean = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-        context.packageManager.canRequestPackageInstalls()
-    } else {
-        true
-    }
+    fun canInstall(): Boolean = context.packageManager.canRequestPackageInstalls()
 
     fun openInstallPermission(): Intent =
-        Intent(AndroidSettings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))
+        Intent(AndroidSettings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, "package:${context.packageName}".toUri())
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
     /** Установка через PackageInstaller — системный диалог подтверждения остаётся за пользователем. */

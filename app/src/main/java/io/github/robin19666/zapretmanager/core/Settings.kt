@@ -2,6 +2,7 @@ package io.github.robin19666.zapretmanager.core
 
 import android.content.Context
 import android.content.SharedPreferences
+import androidx.core.content.edit
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -193,64 +194,79 @@ object Settings {
      *   обновляет in-memory карту, а на диск пишет в фоне и не блокирует
      *   главный поток на каждом тапе по чипу/свитчу.
      */
-    @Suppress("ApplySharedPref") // commit() намеренно: ключи читают процессы :native и :tg
     private fun write(s: AppSettings) {
         if (!::prefs.isInitialized) return
 
-        prefs.edit()
-            // Движковые ключи — синхронно, их читают :native и :tg.
-            .putString("strategyId", s.strategyId)
-            .putString("customArgs", s.customArgs)
-            .putBoolean("perDomainEnabled", s.perDomainEnabled)
-            .putString("perDomainConfigs", s.perDomainConfigs)
-            .putString("perDomainExtraLists", s.perDomainExtraLists)
-            .putBoolean("vpnIpv6", s.vpnIpv6)
-            .putString("vpnDns", s.vpnDns)
-            .putString("splitMode", s.splitMode.name)
-            .putStringSet("splitApps", s.splitApps)
-            .putString("hostsMode", s.hostsMode)
-            .putInt("tgPort", s.tgPort)
-            .putString("tgRoute", s.tgRoute)
-            .putString("tgMaskingDomain", s.tgMaskingDomain)
-            .putBoolean("tgAutoApply", s.tgAutoApply)
-            .putString("tgSecret", s.tgSecret)
-            .commit()
+        // Движковые ключи — синхронно, их читают :native и :tg.
+        prefs.edit(commit = true) {
+            putString("strategyId", s.strategyId)
+            putString("customArgs", s.customArgs)
+            putBoolean("perDomainEnabled", s.perDomainEnabled)
+            putString("perDomainConfigs", s.perDomainConfigs)
+            putString("perDomainExtraLists", s.perDomainExtraLists)
+            putBoolean("vpnIpv6", s.vpnIpv6)
+            putString("vpnDns", s.vpnDns)
+            putString("splitMode", s.splitMode.name)
+            putStringSet("splitApps", s.splitApps)
+            putString("hostsMode", s.hostsMode)
+            putInt("tgPort", s.tgPort)
+            putString("tgRoute", s.tgRoute)
+            putString("tgMaskingDomain", s.tgMaskingDomain)
+            putBoolean("tgAutoApply", s.tgAutoApply)
+            putString("tgSecret", s.tgSecret)
+            // «Свой VPN» читает процесс :native, поэтому его параметры тоже
+            // должны быть на диске до старта сервиса, а не в фоне через apply().
+            putBoolean("remoteVpnEnabled", s.remoteVpnEnabled)
+            putString("remoteVpnProfiles", s.remoteVpnProfiles)
+            putString("remoteVpnActiveId", s.remoteVpnActiveId)
+            putBoolean("remoteVpnBalance", s.remoteVpnBalance)
+            putBoolean("remoteVpnAllTraffic", s.remoteVpnAllTraffic)
+            putBoolean("remoteVpnAuto", s.remoteVpnAuto)
+            putBoolean("remoteVpnPerConnection", s.remoteVpnPerConnection)
+            putString("remoteVpnServices", s.remoteVpnServices)
+            putString("remoteVpnDomains", s.remoteVpnDomains)
+            putBoolean("remoteVpnAllowInsecure", s.remoteVpnAllowInsecure)
+            putString("remoteVpnDns", s.remoteVpnDns)
+        }
 
-        prefs.edit()
-            // Интерфейсные и «основной процесс» ключи — асинхронно.
-            .putBoolean("autostartDpi", s.autostartDpi)
-            .putBoolean("autoRotateStrategies", s.autoRotateStrategies)
-            .putBoolean("remoteVpnEnabled", s.remoteVpnEnabled)
-            .putBoolean("showVpnInBottomBar", s.showVpnInBottomBar)
-            .putString("remoteVpnProfiles", s.remoteVpnProfiles)
-            .putString("remoteVpnSubscription", s.remoteVpnSubscription)
-            .putString("remoteVpnPings", s.remoteVpnPings)
-            .putString("remoteVpnActiveId", s.remoteVpnActiveId)
-            .putBoolean("remoteVpnBalance", s.remoteVpnBalance)
-            .putBoolean("remoteVpnAllTraffic", s.remoteVpnAllTraffic)
-            .putBoolean("remoteVpnAuto", s.remoteVpnAuto)
-            .putBoolean("remoteVpnPerConnection", s.remoteVpnPerConnection)
-            .putString("remoteVpnServices", s.remoteVpnServices)
-            .putString("remoteVpnDomains", s.remoteVpnDomains)
-            .putBoolean("remoteVpnAllowInsecure", s.remoteVpnAllowInsecure)
-            .putString("remoteVpnDns", s.remoteVpnDns)
-            .putBoolean("autostartTg", s.autostartTg)
-            .putString("themeMode", s.themeMode)
-            .putBoolean("themeDark", s.themeMode == "dark")
-            .putBoolean("checkUpdatesOnStart", s.checkUpdatesOnStart)
-            .putBoolean("autoUpdateComponents", s.autoUpdateComponents)
-            .putBoolean("powerPromptShown", s.powerPromptShown)
-            .putBoolean("networkAutoSwitch", s.networkAutoSwitch)
-            .putInt("wifiLossDelaySec", s.wifiLossDelaySec)
-            .putLong("accentColor", s.accentColor)
-            .putLong("backgroundTint", s.backgroundTint)
-            .putBoolean("amoled", s.amoled)
-            .putBoolean("watchdogEnabled", s.watchdogEnabled)
-            .putBoolean("autostartOnLaunch", s.autostartOnLaunch)
-            .putBoolean("autostartTgOnLaunch", s.autostartTgOnLaunch)
-            .putBoolean("scheduleEnabled", s.scheduleEnabled)
-            .putInt("scheduleFrom", s.scheduleFrom)
-            .putInt("scheduleTo", s.scheduleTo)
-            .apply()
+        // Интерфейсные и «основной процесс» ключи — асинхронно.
+        prefs.edit {
+            putBoolean("autostartDpi", s.autostartDpi)
+            putBoolean("autoRotateStrategies", s.autoRotateStrategies)
+            putBoolean("showVpnInBottomBar", s.showVpnInBottomBar)
+            putString("remoteVpnSubscription", s.remoteVpnSubscription)
+            putString("remoteVpnPings", s.remoteVpnPings)
+            putBoolean("autostartTg", s.autostartTg)
+            putString("themeMode", s.themeMode)
+            putBoolean("themeDark", s.themeMode == "dark")
+            putBoolean("checkUpdatesOnStart", s.checkUpdatesOnStart)
+            putBoolean("autoUpdateComponents", s.autoUpdateComponents)
+            putBoolean("powerPromptShown", s.powerPromptShown)
+            putBoolean("networkAutoSwitch", s.networkAutoSwitch)
+            putInt("wifiLossDelaySec", s.wifiLossDelaySec)
+            putLong("accentColor", s.accentColor)
+            putLong("backgroundTint", s.backgroundTint)
+            putBoolean("amoled", s.amoled)
+            putBoolean("watchdogEnabled", s.watchdogEnabled)
+            putBoolean("autostartOnLaunch", s.autostartOnLaunch)
+            putBoolean("autostartTgOnLaunch", s.autostartTgOnLaunch)
+            putBoolean("scheduleEnabled", s.scheduleEnabled)
+            putInt("scheduleFrom", s.scheduleFrom)
+            putInt("scheduleTo", s.scheduleTo)
+        }
+    }
+
+    /**
+     * Обновляет только MTProto-секрет. Раньше :tg вызывал общий [update] и
+     * записывал весь свой устаревший снимок настроек: это могло затереть
+     * профили VPN и другие поля, изменённые в UI уже после старта сервиса.
+     */
+    fun setTgSecret(secret: String) {
+        synchronized(lock) {
+            if (!::prefs.isInitialized) return
+            if (_state.value.tgSecret == secret) return
+            _state.value = _state.value.copy(tgSecret = secret)
+            prefs.edit(commit = true) { putString("tgSecret", secret) }
+        }
     }
 }

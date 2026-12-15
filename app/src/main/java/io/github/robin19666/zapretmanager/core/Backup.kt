@@ -39,11 +39,15 @@ data class BackupReport(
  * Резервная копия настроек, своих стратегий, списков сайтов и сохранённого
  * результата автоподбора. Один zip-файл, который можно отправить в мессенджер
  * или сохранить в облако.
+ *
+ * Резервная копия шифруется не паролем приложения, поэтому в неё намеренно не
+ * попадают секреты: MTProto-секрет Telegram, профили «Своего VPN» с ключами,
+ * URL подписки и зависящие от них настройки VPN.
  */
 object Backup {
     private const val SETTINGS_ENTRY = "settings.json"
     private const val PREFIX = "files/"
-    private const val FORMAT_VERSION = 2
+    private const val FORMAT_VERSION = 3
 
     // Защита от zip-bomb: архив создаёт само приложение, но импортировать
     // можно любой файл, поэтому ограничиваем количество и размер записей.
@@ -228,10 +232,11 @@ object Backup {
 
     // ---- Настройки в JSON ---------------------------------------------------
     /**
-     * Секрет MTProto-прокси (`tgSecret`) в архив не попадает: файл бэкапа — обычный
-     * zip, который пользователи пересылают в мессенджерах, а секрет даёт доступ
-     * к их прокси. При восстановлении секрет генерируется заново, ссылку
-     * `tg://proxy` нужно применить в Telegram повторно.
+     * Секреты в архив не попадают: файл бэкапа — обычный zip, который пользователи
+     * пересылают в мессенджерах. Это MTProto-секрет (`tgSecret`) и всё, что даёт
+     * доступ к VPN: профили (UUID, пароли, ключи Reality), URL подписки
+     * (в котором часто есть bearer-токен) и связанные с VPN настройки.
+     * После восстановления ссылку Telegram и профили «Своего VPN» нужно задать заново.
      */
     fun settingsToJson(s: AppSettings): JSONObject = JSONObject().apply {
         put("format", FORMAT_VERSION)
@@ -241,20 +246,7 @@ object Backup {
         put("perDomainConfigs", s.perDomainConfigs)
         put("perDomainExtraLists", s.perDomainExtraLists)
         put("autoRotateStrategies", s.autoRotateStrategies)
-        put("remoteVpnEnabled", s.remoteVpnEnabled)
         put("showVpnInBottomBar", s.showVpnInBottomBar)
-        put("remoteVpnProfiles", s.remoteVpnProfiles)
-        put("remoteVpnSubscription", s.remoteVpnSubscription)
-        put("remoteVpnPings", s.remoteVpnPings)
-        put("remoteVpnActiveId", s.remoteVpnActiveId)
-        put("remoteVpnBalance", s.remoteVpnBalance)
-        put("remoteVpnAllTraffic", s.remoteVpnAllTraffic)
-        put("remoteVpnAuto", s.remoteVpnAuto)
-        put("remoteVpnPerConnection", s.remoteVpnPerConnection)
-        put("remoteVpnServices", s.remoteVpnServices)
-        put("remoteVpnDomains", s.remoteVpnDomains)
-        put("remoteVpnAllowInsecure", s.remoteVpnAllowInsecure)
-        put("remoteVpnDns", s.remoteVpnDns)
         put("autostartDpi", s.autostartDpi)
         put("autostartTg", s.autostartTg)
         put("autostartOnLaunch", s.autostartOnLaunch)
@@ -304,20 +296,22 @@ object Backup {
             perDomainConfigs = str("perDomainConfigs", fallback.perDomainConfigs),
             perDomainExtraLists = str("perDomainExtraLists", fallback.perDomainExtraLists),
             autoRotateStrategies = bool("autoRotateStrategies", fallback.autoRotateStrategies),
-            remoteVpnEnabled = bool("remoteVpnEnabled", fallback.remoteVpnEnabled),
+            // VPN-настройки не импортируются даже из старых архивов: в них могут
+            // быть ключи и маршруты, а включать VPN без явного выбора профиля нельзя.
+            remoteVpnEnabled = fallback.remoteVpnEnabled,
             showVpnInBottomBar = bool("showVpnInBottomBar", fallback.showVpnInBottomBar),
-            remoteVpnProfiles = str("remoteVpnProfiles", fallback.remoteVpnProfiles),
-            remoteVpnSubscription = str("remoteVpnSubscription", fallback.remoteVpnSubscription),
-            remoteVpnPings = str("remoteVpnPings", fallback.remoteVpnPings),
-            remoteVpnActiveId = str("remoteVpnActiveId", fallback.remoteVpnActiveId),
-            remoteVpnBalance = bool("remoteVpnBalance", fallback.remoteVpnBalance),
-            remoteVpnAllTraffic = bool("remoteVpnAllTraffic", fallback.remoteVpnAllTraffic),
-            remoteVpnAuto = bool("remoteVpnAuto", fallback.remoteVpnAuto),
-            remoteVpnPerConnection = bool("remoteVpnPerConnection", fallback.remoteVpnPerConnection),
-            remoteVpnServices = str("remoteVpnServices", fallback.remoteVpnServices),
-            remoteVpnDomains = str("remoteVpnDomains", fallback.remoteVpnDomains),
-            remoteVpnAllowInsecure = bool("remoteVpnAllowInsecure", fallback.remoteVpnAllowInsecure),
-            remoteVpnDns = str("remoteVpnDns", fallback.remoteVpnDns),
+            remoteVpnProfiles = fallback.remoteVpnProfiles,
+            remoteVpnSubscription = fallback.remoteVpnSubscription,
+            remoteVpnPings = fallback.remoteVpnPings,
+            remoteVpnActiveId = fallback.remoteVpnActiveId,
+            remoteVpnBalance = fallback.remoteVpnBalance,
+            remoteVpnAllTraffic = fallback.remoteVpnAllTraffic,
+            remoteVpnAuto = fallback.remoteVpnAuto,
+            remoteVpnPerConnection = fallback.remoteVpnPerConnection,
+            remoteVpnServices = fallback.remoteVpnServices,
+            remoteVpnDomains = fallback.remoteVpnDomains,
+            remoteVpnAllowInsecure = fallback.remoteVpnAllowInsecure,
+            remoteVpnDns = fallback.remoteVpnDns,
             autostartDpi = bool("autostartDpi", fallback.autostartDpi),
             autostartTg = bool("autostartTg", fallback.autostartTg),
             vpnIpv6 = bool("vpnIpv6", fallback.vpnIpv6),

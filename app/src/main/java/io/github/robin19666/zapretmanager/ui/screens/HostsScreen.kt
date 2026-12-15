@@ -30,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.robin19666.zapretmanager.core.Hosts
@@ -49,6 +50,7 @@ import io.github.robin19666.zapretmanager.R
 @Composable
 fun HostsScreen(vm: ZmViewModel, onBack: () -> Unit) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val settings by vm.settings.collectAsState()
     var domains by remember { mutableStateOf(Hosts.load(context)) }
     var input by remember { mutableStateOf("") }
@@ -134,15 +136,15 @@ fun HostsScreen(vm: ZmViewModel, onBack: () -> Unit) {
                         if (added) {
                             input = ""
                             refresh()
-                            context.toast(context.getString(R.string.hosts_added))
+                            context.toast(resources.getString(R.string.hosts_added))
                         } else {
-                            context.toast(context.getString(R.string.hosts_add_failed))
+                            context.toast(resources.getString(R.string.hosts_add_failed))
                         }
                     }
                     GhostButton(stringResource(R.string.hosts_clear), modifier = Modifier.width(120.dp)) {
                         Hosts.save(context, emptyList())
                         refresh()
-                        context.toast(context.getString(R.string.hosts_cleared))
+                        context.toast(resources.getString(R.string.hosts_cleared))
                     }
                 }
                 Spacer(Modifier.height(6.dp))
@@ -151,9 +153,9 @@ fun HostsScreen(vm: ZmViewModel, onBack: () -> Unit) {
                     refresh()
                     context.toast(
                         if (added > 0) {
-                            context.getString(R.string.hosts_base_added, added)
+                            resources.getString(R.string.hosts_base_added, added)
                         } else {
-                            context.getString(R.string.hosts_base_exists)
+                            resources.getString(R.string.hosts_base_exists)
                         },
                     )
                 }

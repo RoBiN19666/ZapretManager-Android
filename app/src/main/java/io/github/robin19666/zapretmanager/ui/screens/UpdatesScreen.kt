@@ -28,6 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -68,6 +69,7 @@ fun UpdatesScreen(
     header: (@Composable () -> Unit)? = null,
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     var permissionEpoch by remember { mutableIntStateOf(0) }
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
@@ -236,7 +238,7 @@ fun UpdatesScreen(
                 Text(
                     state.message,
                     fontSize = 12.sp,
-                    color = if (state.message.startsWith(context.getString(R.string.upd_error_prefix))) {
+                    color = if (state.message.startsWith(resources.getString(R.string.upd_error_prefix))) {
                         ZmColors.error
                     } else {
                         ZmColors.textSecondary
@@ -280,14 +282,15 @@ fun UpdatesScreen(
 @Composable
 private fun ComponentRow(component: ComponentInfo, busy: Boolean, onUpdate: () -> Unit) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(component.title, style = MaterialTheme.typography.bodyMedium)
             Text(component.description, fontSize = 11.sp, color = ZmColors.textSecondary)
             val versionText = buildString {
-                append(context.getString(R.string.upd_installed_version, component.localVersion))
+                append(resources.getString(R.string.upd_installed_version, component.localVersion))
                 if (!component.remoteVersion.isNullOrBlank()) {
-                    append(context.getString(R.string.upd_available_version, component.remoteVersion))
+                    append(resources.getString(R.string.upd_available_version, component.remoteVersion))
                 }
             }
             Text(versionText, fontSize = 10.sp, color = ZmColors.textSecondary)

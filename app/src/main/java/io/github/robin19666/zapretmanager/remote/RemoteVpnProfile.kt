@@ -37,7 +37,6 @@ data class RemoteVpnProfile(
     val alpn: List<String> = emptyList(),
     val obfs: String = "",
     val obfsPassword: String = "",
-    val allowInsecure: Boolean = false,
 ) {
     val summary: String get() = "$protocol · $server:$port"
 
@@ -80,11 +79,12 @@ data class RemoteVpnProfile(
         put("alpn", alpn.joinToString(","))
         put("obfs", obfs)
         put("obfsPassword", obfsPassword)
-        put("allowInsecure", allowInsecure)
     }
 
     companion object {
         private val SUPPORTED_TRANSPORTS = setOf("tcp", "ws", "grpc", "http", "httpupgrade", "quic")
+        /** Защита от гигантской подписки/вставки: хранить больше всё равно нельзя. */
+        internal const val MAX_IMPORT_PROFILES = 200
 
         /** Приводит псевдонимы Xray к именам транспортов sing-box. */
         fun transportType(profile: RemoteVpnProfile): String =
@@ -126,7 +126,6 @@ data class RemoteVpnProfile(
                     .filter { it.isNotEmpty() },
                 obfs = json.optString("obfs"),
                 obfsPassword = json.optString("obfsPassword"),
-                allowInsecure = json.optBoolean("allowInsecure"),
             )
         }
 
@@ -150,6 +149,7 @@ data class RemoteVpnProfile(
             .filter { it.contains("://") }
             .mapNotNull { parseLink(it) }
             .distinctBy { it.id }
+            .take(MAX_IMPORT_PROFILES)
             .toList()
 
         fun parseSubscription(text: String): List<RemoteVpnProfile> {
@@ -164,6 +164,7 @@ data class RemoteVpnProfile(
                 .filter { it.contains("://") }
                 .mapNotNull { parseLink(it) }
                 .distinctBy { it.id }
+                .take(MAX_IMPORT_PROFILES)
                 .toList()
             if (parsed.isNotEmpty()) return parsed
             return parseLinks(body)
@@ -202,7 +203,6 @@ data class RemoteVpnProfile(
                 serviceName = serviceName,
                 flow = q["flow"].orEmpty(),
                 alpn = alpn(q),
-                allowInsecure = insecure(q),
             )
             if (reality && profile.publicKey.isBlank()) return null
             return profile
@@ -229,7 +229,6 @@ data class RemoteVpnProfile(
                 host = q["host"].orEmpty(),
                 serviceName = q["serviceName"].orEmpty(),
                 alpn = alpn(q),
-                allowInsecure = insecure(q),
             )
         }
 
@@ -289,7 +288,6 @@ data class RemoteVpnProfile(
                 alpn = json.optString("alpn").split(',', ' ')
                     .map { it.trim() }
                     .filter { it.isNotEmpty() },
-                allowInsecure = json.optBoolean("allowInsecure"),
             )
         }
 
@@ -311,7 +309,6 @@ data class RemoteVpnProfile(
                 alpn = alpn(q),
                 obfs = q["obfs"].orEmpty(),
                 obfsPassword = q["obfs-password"].orEmpty(),
-                allowInsecure = insecure(q),
             )
         }
 
@@ -336,9 +333,6 @@ data class RemoteVpnProfile(
                 .split(',', ' ')
                 .map { it.trim() }
                 .filter { it.isNotEmpty() }
-
-        private fun insecure(q: Map<String, String>): Boolean =
-            q["allowInsecure"] == "1" || q["insecure"] == "1"
 
         private fun nameOf(uri: URI, host: String, port: Int): String =
             fragment(uri.toString()).ifBlank { "$host:$port" }

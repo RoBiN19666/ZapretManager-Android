@@ -2,7 +2,7 @@ Zapret Manager для Android
 Copyright (C) 2026 RoBiN19666
 
 Это приложение распространяется по GNU General Public License v3.0 (см. LICENSE),
-потому что линкует GPL-компонент TG WS Proxy.
+потому что включает GPL-компоненты TG WS Proxy и sing-box.
 
 Сторонние компоненты:
 
@@ -27,5 +27,17 @@ Copyright (C) 2026 RoBiN19666
 
 6. zapret — https://github.com/bol-van/zapret
    Автор: bol-van. Идеи desync-обхода, использованные в десктопной версии менеджера.
+
+7. sing-box — https://github.com/SagerNet/sing-box
+   Copyright (C) 2022 by nekohasekai.
+   Лицензия: GPL-3.0-or-later с дополнительным условием upstream о запрете
+   использовать название без согласия. Используется как ядро «Своего VPN»
+   (libsingbox.so); собирается из исходников тега v1.14.8
+   (commit b5576563db0e9cd475f2140d40c269e99dab0085).
+   Текст лицензии: docs/licenses/sing-box-LICENSE.txt.
+
+8. ZXing Android Embedded — https://github.com/journeyapps/zxing-android-embedded
+   Copyright (c) 2014 Journey Mobile, Inc.
+   Лицензия: Apache-2.0. Сканирование QR-кодов профилей VPN.
 
 Полные тексты лицензий сторонних проектов доступны в их репозиториях.

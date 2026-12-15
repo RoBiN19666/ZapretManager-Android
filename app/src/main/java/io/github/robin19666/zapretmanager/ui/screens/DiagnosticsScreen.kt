@@ -34,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.robin19666.zapretmanager.byedpi.DpiEngine
@@ -60,6 +61,7 @@ import io.github.robin19666.zapretmanager.R
 @Composable
 fun DiagnosticsScreen(vm: ZmViewModel, onBack: () -> Unit) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     var checks by remember { mutableStateOf<List<DiagnosticCheck>?>(null) }
     var running by remember { mutableStateOf(false) }
@@ -167,7 +169,7 @@ fun DiagnosticsScreen(vm: ZmViewModel, onBack: () -> Unit) {
                             enabled = !running,
                         ) { scope.launch { refresh() } }
                         GhostButton(stringResource(R.string.diag_copy_report), modifier = Modifier.weight(1f)) {
-                            context.copyToClipboard(context.getString(R.string.diag_clip), Diagnostics.report(context, all))
+                            context.copyToClipboard(resources.getString(R.string.diag_clip), Diagnostics.report(context, all))
                         }
                     }
                 }

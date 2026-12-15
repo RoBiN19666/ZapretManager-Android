@@ -3,7 +3,6 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
@@ -41,13 +40,17 @@ val hasReleaseSigning = releaseKeystore != null &&
 
 android {
     namespace = "io.github.robin19666.zapretmanager"
-    compileSdk = 35
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 2
+        }
+    }
     ndkVersion = ndkVersionUsed
 
     defaultConfig {
         applicationId = "io.github.robin19666.zapretmanager"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 37
         versionCode = appVersionCode
         versionName = appVersionName
         ndk {
@@ -147,11 +150,13 @@ android {
         abortOnError = true
         checkReleaseBuilds = true
         warningsAsErrors = false
+        // Приложение и все нативные движки собираются только под ARM (arm64-v8a,
+        // armeabi-v7a); x86_64 для ChromeOS физически отсутствует.
+        disable += "ChromeOsAbiSupport"
     }
 }
 
-// jvmTarget задаётся через compilerOptions: kotlinOptions в KGP 2.x объявлен
-// устаревшим и удаляется в следующей мажорной версии.
+// jvmTarget задаётся через compilerOptions (built-in Kotlin из AGP 9).
 kotlin {
     compilerOptions {
         jvmTarget.set(JvmTarget.JVM_17)
@@ -159,25 +164,25 @@ kotlin {
 }
 
 dependencies {
-    implementation("androidx.core:core-ktx:1.13.1")
-    implementation("androidx.activity:activity-compose:1.9.2")
-    implementation(platform("androidx.compose:compose-bom:2024.09.03"))
+    implementation("androidx.core:core-ktx:1.19.1")
+    implementation("androidx.activity:activity-compose:1.13.0")
+    implementation(platform("androidx.compose:compose-bom:2026.12.00"))
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-graphics")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
-    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.5")
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.11.1")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
     implementation("com.journeyapps:zxing-android-embedded:4.3.0")
 
     testImplementation("junit:junit:4.13.2")
     // Настоящий org.json для JVM-тестов: в android.jar это заглушки.
-    testImplementation("org.json:json:20240303")
+    testImplementation("org.json:json:20261213")
     // UI-тесты Compose идут в JVM через Robolectric — эмулятор для гейта не нужен.
-    testImplementation(platform("androidx.compose:compose-bom:2024.09.03"))
+    testImplementation(platform("androidx.compose:compose-bom:2026.12.00"))
     testImplementation("androidx.compose.ui:ui-test-junit4")
-    testImplementation("org.robolectric:robolectric:4.13")
-    testImplementation("androidx.test:core-ktx:1.6.1")
+    testImplementation("org.robolectric:robolectric:4.18.1")
+    testImplementation("androidx.test:core-ktx:1.7.0")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
 }
 
@@ -188,7 +193,7 @@ val hevOutDir = layout.buildDirectory.dir("hevLibs")
 // Отдельная проверка вместо невнятной ошибки линковки: без сабмодулей
 // byedpi и hev CMake/ndk-build падают с сообщениями про символы, а не про
 // неинициализированный репозиторий.
-val checkNativeSources by tasks.registering {
+val checkNativeSources = tasks.register("checkNativeSources") {
     group = "verification"
     description = "Проверяет, что сабмодули нативного слоя инициализированы"
     val byedpiMain = File(projectDir, "src/main/cpp/byedpi/main.c")
@@ -206,10 +211,10 @@ val checkNativeSources by tasks.registering {
 
 tasks.named("preBuild").configure { dependsOn(checkNativeSources) }
 
-val buildHevTunnel by tasks.registering(Exec::class) {
+val buildHevTunnel = tasks.register<Exec>("buildHevTunnel") {
     group = "native"
     description = "Собирает libhev-socks5-tunnel.so из сабмодуля (ndk-build)"
-    val sdkDir = android.sdkDirectory
+    val sdkDir = androidComponents.sdkComponents.sdkDirectory.get().asFile
     val ndkDir = File(sdkDir, "ndk/$ndkVersionUsed")
     val isWindows = System.getProperty("os.name").startsWith("Windows", ignoreCase = true)
     workingDir = projectDir
@@ -235,16 +240,18 @@ val buildHevTunnel by tasks.registering(Exec::class) {
     )
 }
 
-android.sourceSets.getByName("main").jniLibs.srcDir(layout.buildDirectory.dir("hevLibs"))
+android.sourceSets.getByName("main").jniLibs.directories.add(
+    layout.buildDirectory.dir("hevLibs").get().asFile.absolutePath,
+)
 
 tasks.named("preBuild").configure { dependsOn(buildHevTunnel) }
 
 // ---- Go-рантайм TG WS Proxy ----------------------------------------------
-// Собирается отдельным скриптом (нужен Go 1.25+ и NDK), потому что Gradle
+// Собирается отдельным скриптом (нужен Go 1.26.0+ и NDK), потому что Gradle
 // не умеет тянуть Go-тулчейн. Скрипт: scripts/build-tgws.ps1
-val buildTgwsNative by tasks.registering(Exec::class) {
+val buildTgwsNative = tasks.register<Exec>("buildTgwsNative") {
     group = "native"
-    description = "Собирает libtgwsproxy.so (нужен Go 1.25+). Запускается вручную или из CI"
+    description = "Собирает libtgwsproxy.so (нужен Go 1.26.0+). Запускается вручную или из CI"
     onlyIf { providers.gradleProperty("buildTgws").isPresent }
     workingDir = rootDir
     if (System.getProperty("os.name").startsWith("Windows", ignoreCase = true)) {
@@ -256,7 +263,7 @@ val buildTgwsNative by tasks.registering(Exec::class) {
 
 // Release нельзя собрать «молча без Telegram»: если Go-рантайм не собран,
 // APK формально валиден, но функция Telegram не работает. Лучше упасть сразу.
-val checkTgwsLibs by tasks.registering {
+val checkTgwsLibs = tasks.register("checkTgwsLibs") {
     group = "verification"
     description = "Проверяет наличие libtgwsproxy.so для всех ABI"
     doLast {
@@ -276,7 +283,7 @@ val checkTgwsLibs by tasks.registering {
 // Debug-сборка без Go-рантайма остаётся рабочей (ускорение работает, Telegram
 // нет). Молчать об этом нельзя: раньше приложение просто показывало ошибку на
 // вкладке Telegram, а причина была неочевидна.
-val warnMissingTgws by tasks.registering {
+val warnMissingTgws = tasks.register("warnMissingTgws") {
     group = "verification"
     description = "Предупреждает, что debug-сборка останется без Telegram-прокси"
     doLast {
@@ -299,4 +306,52 @@ tasks.matching { it.name == "preDebugBuild" }.configureEach {
 
 tasks.matching { it.name == "preReleaseBuild" }.configureEach {
     dependsOn(checkTgwsLibs)
+}
+
+// ---- Sing-box (remote VPN) ------------------------------------------------
+// Бинарник собирается из закреплённого исходника скриптом scripts/build-singbox.*
+// в app/build/singboxLibs. В git он не хранится: предсобранный ELF нельзя
+// проверить на соответствие исходникам, а его сборка занимает десятки мегабайт.
+val singboxOutDir = layout.buildDirectory.dir("singboxLibs")
+android.sourceSets.getByName("main").jniLibs.directories.add(singboxOutDir.get().asFile.absolutePath)
+
+val checkSingboxLibs = tasks.register("checkSingboxLibs") {
+    group = "verification"
+    description = "Проверяет наличие libsingbox.so для всех ABI"
+    doLast {
+        val missing = listOf("arm64-v8a", "armeabi-v7a")
+            .map { File(projectDir, "build/singboxLibs/$it/libsingbox.so") }
+            .filterNot { it.isFile }
+        if (missing.isNotEmpty()) {
+            throw GradleException(
+                "Не собрана libsingbox.so: ${missing.joinToString { it.relativeTo(rootDir).path }}. " +
+                    "Выполните scripts/build-singbox.ps1 (Windows) или scripts/build-singbox.sh (Linux), " +
+                    "затем повторите сборку."
+            )
+        }
+    }
+}
+
+val warnMissingSingbox = tasks.register("warnMissingSingbox") {
+    group = "verification"
+    description = "Предупреждает, что debug-сборка останется без «Своего VPN»"
+    doLast {
+        val missing = listOf("arm64-v8a", "armeabi-v7a")
+            .map { File(projectDir, "build/singboxLibs/$it/libsingbox.so") }
+            .filterNot { it.isFile }
+        if (missing.isNotEmpty()) {
+            logger.warn(
+                "libsingbox.so не собрана: «Свой VPN» в этой сборке работать не будет. " +
+                    "Запустите scripts/build-singbox.ps1 или scripts/build-singbox.sh."
+            )
+        }
+    }
+}
+
+tasks.matching { it.name == "preDebugBuild" }.configureEach {
+    dependsOn(warnMissingSingbox)
+}
+
+tasks.matching { it.name == "preReleaseBuild" }.configureEach {
+    dependsOn(checkSingboxLibs)
 }

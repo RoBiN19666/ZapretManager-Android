@@ -62,7 +62,7 @@ object TgSecret {
 
     private fun publish(secret: String): String {
         if (Settings.current().tgSecret != secret) {
-            Settings.update { it.copy(tgSecret = secret) }
+            Settings.setTgSecret(secret)
         }
         return secret
     }

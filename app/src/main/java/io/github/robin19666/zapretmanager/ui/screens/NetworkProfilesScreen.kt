@@ -39,6 +39,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -67,6 +68,7 @@ import io.github.robin19666.zapretmanager.R
 @Composable
 fun NetworkProfilesScreen(vm: ZmViewModel, onBack: () -> Unit) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val settings by vm.settings.collectAsState()
     var snapshot by remember { mutableStateOf(NetworkInfo.current(context)) }
     var profiles by remember { mutableStateOf(NetworkProfiles.all(context)) }
@@ -78,7 +80,7 @@ fun NetworkProfilesScreen(vm: ZmViewModel, onBack: () -> Unit) {
         snapshot = NetworkInfo.current(context)
         val fine = result[Manifest.permission.ACCESS_FINE_LOCATION] == true
         context.toast(
-            if (fine) context.getString(R.string.np_ssid_ok) else context.getString(R.string.np_ssid_limited),
+            if (fine) resources.getString(R.string.np_ssid_ok) else resources.getString(R.string.np_ssid_limited),
         )
     }
 
@@ -89,7 +91,7 @@ fun NetworkProfilesScreen(vm: ZmViewModel, onBack: () -> Unit) {
 
     fun addCurrent() {
         if (snapshot.kind == NetworkSnapshot.KIND_NONE) {
-            context.toast(context.getString(R.string.np_no_active_network))
+            context.toast(resources.getString(R.string.np_no_active_network))
             return
         }
         val current = Settings.current()
@@ -105,7 +107,7 @@ fun NetworkProfilesScreen(vm: ZmViewModel, onBack: () -> Unit) {
             ),
         )
         refresh()
-        context.toast(context.getString(R.string.np_created, snapshot.label))
+        context.toast(resources.getString(R.string.np_created, snapshot.label))
     }
 
     val matched = remember(profiles, snapshot) { NetworkProfiles.match(profiles, snapshot) }
@@ -283,7 +285,7 @@ fun NetworkProfilesScreen(vm: ZmViewModel, onBack: () -> Unit) {
             onMakeFallback = {
                 NetworkProfiles.upsert(
                     context,
-                    profile.copy(matchKey = "*", kind = NetworkSnapshot.KIND_DEFAULT, label = context.getString(R.string.np_fallback_suffix, profile.label)),
+                    profile.copy(matchKey = "*", kind = NetworkSnapshot.KIND_DEFAULT, label = resources.getString(R.string.np_fallback_suffix, profile.label)),
                 )
                 pickerFor = null
                 refresh()

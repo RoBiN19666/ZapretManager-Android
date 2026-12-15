@@ -41,6 +41,14 @@ object Native {
         false
     }
 
+    /**
+     * byedpi должен слушать только loopback. Проверка по сокету защищает от
+     * ситуации, когда порт 1080 заняло другое приложение или параметры bind
+     * всё же просочились из аргументов.
+     */
+    fun isByedpiListeningOnLoopback(port: Int): Boolean =
+        ensureLoaded() && runCatching { byedpiListenLoopback(port) }.getOrDefault(false)
+
     fun isTunnelRunning(): Boolean = ensureLoaded() && runCatching { tunnelRunning() }.getOrDefault(false)
 
     fun startByedpiSafe(args: Array<String>): Int = runCatching { startByedpi(args) }.getOrElse { t ->
@@ -54,6 +62,7 @@ object Native {
     external fun startByedpi(args: Array<String>): Int
     external fun stopByedpi(): Int
     external fun byedpiRunning(): Boolean
+    external fun byedpiListenLoopback(port: Int): Boolean
     external fun tunnelRunning(): Boolean
     external fun startTunnel(config: String, fd: Int): Int
     external fun stopTunnel()

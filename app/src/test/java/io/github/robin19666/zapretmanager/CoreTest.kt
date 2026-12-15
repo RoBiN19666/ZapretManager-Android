@@ -319,6 +319,50 @@ class BackupTest {
     }
 
     @Test
+    fun vpnCredentialsAndSettingsAreNotExported() {
+        val source = io.github.robin19666.zapretmanager.core.AppSettings(
+            remoteVpnEnabled = true,
+            showVpnInBottomBar = true,
+            remoteVpnProfiles = "[{\"password\":\"secret\"}]",
+            remoteVpnSubscription = "{\"url\":\"https://example.com/sub?token=secret\"}",
+            remoteVpnServices = "YouTube",
+            remoteVpnAllTraffic = true,
+            remoteVpnDns = "1.1.1.1",
+        )
+        val json = io.github.robin19666.zapretmanager.core.Backup.settingsToJson(source)
+        val forbidden = listOf(
+            "remoteVpnEnabled", "remoteVpnProfiles", "remoteVpnSubscription", "remoteVpnPings",
+            "remoteVpnActiveId", "remoteVpnBalance", "remoteVpnAllTraffic", "remoteVpnAuto",
+            "remoteVpnPerConnection", "remoteVpnServices", "remoteVpnDomains",
+            "remoteVpnAllowInsecure", "remoteVpnDns",
+        )
+        forbidden.forEach { assertFalse("VPN-поле $it не должно попадать в архив", json.has(it)) }
+        assertTrue(json.has("showVpnInBottomBar"))
+    }
+
+    @Test
+    fun vpnFieldsFromOldArchiveAreIgnored() {
+        val current = io.github.robin19666.zapretmanager.core.AppSettings(
+            remoteVpnProfiles = "current-profiles",
+            remoteVpnSubscription = "current-subscription",
+            remoteVpnAllTraffic = false,
+        )
+        val old = org.json.JSONObject()
+            .put("format", 2)
+            .put("remoteVpnEnabled", true)
+            .put("remoteVpnProfiles", "attacker-profiles")
+            .put("remoteVpnSubscription", "https://evil.example/sub")
+            .put("remoteVpnAllTraffic", true)
+            .put("remoteVpnAllowInsecure", true)
+        val restored = io.github.robin19666.zapretmanager.core.Backup.settingsFromJson(old, current)
+        assertFalse(restored.remoteVpnEnabled)
+        assertEquals("current-profiles", restored.remoteVpnProfiles)
+        assertEquals("current-subscription", restored.remoteVpnSubscription)
+        assertFalse(restored.remoteVpnAllTraffic)
+        assertFalse(restored.remoteVpnAllowInsecure)
+    }
+
+    @Test
     fun importKeepsCurrentSecret() {
         val current = io.github.robin19666.zapretmanager.core.AppSettings(
             tgSecret = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
@@ -677,6 +721,37 @@ class StrategiesTest {
             listOf("-w", "/data/local/tmp/a.pid", "--pidfile=/x.pid", "-s2"),
         )
         assertEquals(listOf("-s2"), result.tokens)
+    }
+
+    @Test
+    fun dropsBundledBindFlagsAndOrphanValues() {
+        val result = Strategies.filterTokens(
+            listOf("-Ni", "0.0.0.0", "-d1"),
+        )
+        assertEquals(listOf("-d1"), result.tokens)
+        assertEquals(listOf("-Ni", "0.0.0.0"), result.dropped)
+    }
+
+    @Test
+    fun dropsOptionTerminatorAndGetoptAbbreviations() {
+        val result = Strategies.filterTokens(
+            listOf("-s1", "--", "--i", "0.0.0.0", "--po", "9999", "-a1"),
+        )
+        assertEquals(listOf("-s1", "-a1"), result.tokens)
+    }
+
+    @Test
+    fun trailingValueOptionDoesNotConsumeInjectedBind() {
+        val result = Strategies.filterTokens(listOf("-s1", "-y"))
+        assertEquals(listOf("-s1"), result.tokens)
+        assertEquals(listOf("-y"), result.dropped)
+    }
+
+    @Test
+    fun keepsDashedValueOfAllowedOption() {
+        val result = Strategies.filterTokens(listOf("-n", "-fake.example", "-s1"))
+        assertEquals(listOf("-n", "-fake.example", "-s1"), result.tokens)
+        assertTrue(result.dropped.isEmpty())
     }
 
     @Test

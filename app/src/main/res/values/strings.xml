@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name">Zapret Manager</string>
     <string name="tile_label">Zapret</string>
     <string name="channel_tunnel">Ускорение соединения</string>
@@ -105,7 +105,6 @@
     <string name="strat_save">Сохранить</string>
     <string name="strat_save_empty">Не удалось сохранить: пустые аргументы</string>
     <string name="strat_saved">Сохранено: %1$s</string>
-    <string name="strat_results">Результаты теста (%1$d)</string>
     <string name="strat_results_hint">Нажмите на результат, чтобы применить стратегию — перебирать заново не нужно.</string>
     <string name="strat_results_cleared">Результаты теста для этой сети очищены</string>
     <string name="strat_results_interrupted">Прошлый прогон не завершился — показаны сохранённые результаты.</string>
@@ -214,7 +213,7 @@
     <string name="set_clear_cache">Очистить кэш</string>
     <string name="set_freed">Освобождено %1$s</string>
     <string name="set_backup">Резервная копия</string>
-    <string name="set_backup_note">Настройки, свои конфигурации, списки, профили сети. Секрета Telegram в архиве нет.</string>
+    <string name="set_backup_note">Настройки, свои конфигурации, списки, профили сети. Секрета Telegram и профилей/настроек «Своего VPN» в архиве нет.</string>
     <string name="set_export">Экспорт</string>
     <string name="set_save_backup">Сохранить резервную копию</string>
     <string name="set_backup_ready">Архив готов: %1$s</string>
@@ -228,7 +227,7 @@
     <string name="set_profiles_note">Свой конфиг под каждый Wi-Fi и оператора. При смене сети приложение само переключит стратегию: при выключении Wi-Fi — сразу, при обрыве — с задержкой.</string>
     <string name="set_setup_profiles">Настроить профили</string>
     <string name="set_domains">Домены для ускорения</string>
-    <string name="set_domains_note">Белый список доменов: ускорение соединения только для выбранных сайтов (аналог --hostlist в zapret). Изменения применяются после перезапуска ускорения.</string>
+    <string name="set_domains_note" tools:ignore="TypographyDashes">Белый список доменов: ускорение соединения только для выбранных сайтов (аналог --hostlist в zapret). Изменения применяются после перезапуска ускорения.</string>
     <string name="set_setup_domains">Настроить домены</string>
     <string name="set_watchdog">Сторож</string>
     <string name="set_watchdog_title">Режим сторожа</string>
@@ -347,7 +346,6 @@
     <string name="upd_error">ошибка</string>
     <string name="dlg_vpn_needed">Без разрешения VPN ускорение не включить</string>
     <string name="dlg_allow_background">Разрешите работу в фоне</string>
-    <string name="dlg_background_text">Android ограничивает фоновые приложения и может остановить ускорение соединения или </string>
     <string name="dlg_autostart">Автозапуск</string>
     <string name="dlg_battery">Батарея</string>
     <string name="dlg_later">Позже</string>
@@ -440,7 +438,7 @@
     <string name="sl_clear">Очистить</string>
     <string name="sl_cleared">Список очищен</string>
     <string name="sl_hint">Дубликаты, пустые строки и мусор отбрасываются при сохранении; строки с # считаются комментариями.</string>
-    <string name="sl_count">%1$d доменов</string>
+    <string name="sl_count">Домены: %1$d</string>
     <string name="sl_modified"> · изменён вручную</string>
     <string name="sl_edit">изменить</string>
     <string name="sl_extra_title">Дополнительные списки в обходе</string>
@@ -453,7 +451,7 @@
     <string name="sl_check_title">Проверка списка: %1$s</string>
     <string name="sl_check_running">Проверяю домены через туннель…</string>
     <string name="sl_check_empty">В списке нет доменов для проверки</string>
-    <string name="sl_check_summary">%1$d из %2$d доменов прошли TLS</string>
+    <string name="sl_check_summary">TLS прошли: %1$d из %2$d</string>
     <string name="sl_check_close">Закрыть</string>
     <string name="sl_strategy_title">Стратегия для «%1$s»</string>
     <string name="at_busy">Сначала завершите тест стратегий</string>
@@ -461,7 +459,6 @@
     <string name="at_title">Глубокий автоподбор</string>
     <string name="at_sub">Перебор параметров byedpi, а не готовых стратегий</string>
     <string name="at_scope_title">Что перебирается</string>
-    <string name="at_scope">Каждый вариант проверяется на YouTube, Discord, Cloudflare и Instagram через SOCKS-порт byedpi. Полный проход занимает 8–12 минут, экран можно свернуть — прогресс идёт в фоне. Результат запоминается для текущей сети, чтобы не теряться при переключении Wi-Fi ↔ мобильная сеть.</string>
     <string name="at_preparing">Подготовка</string>
     <string name="at_progress">%1$d из %2$d</string>
     <string name="at_ready">Готов к запуску</string>
@@ -500,7 +497,7 @@
     <string name="power_hint_asus">ZenUI: «Батарея → Автозапуск» и «Менеджер питания → Разрешить в фоне».</string>
     <string name="power_hint_generic">Система: «Батарея → Без ограничений» для этого приложения.</string>
     <string name="hosts_summary_only_empty">белый список пуст — ускорение работает для всех</string>
-    <string name="hosts_summary_only_count">ускорение только для %1$d доменов</string>
+    <string name="hosts_summary_only_count">Ускорение только для выбранных доменов (%1$d)</string>
     <string name="hosts_summary_all_empty">ускорение для всех доменов</string>
     <string name="hosts_summary_all_count">ускорение для всех · в списке %1$d</string>
     <string name="tg_regen">Новый ключ</string>
@@ -512,7 +509,7 @@
     <string name="vpn_sub">Резервный туннель для доменов, где не помогает обход DPI</string>
     <string name="vpn_enable">Включить свой VPN</string>
     <string name="vpn_enable_sub">Только выбранные сервисы пойдут через VPN, остальное — через byedpi</string>
-    <string name="vpn_unavailable_abi">Недоступно для этой архитектуры (нужна arm64)</string>
+    <string name="vpn_unavailable_abi">Недоступно: ядро VPN не собрано для этой архитектуры</string>
     <string name="vpn_no_profiles">Добавьте профиль по ссылке или QR</string>
     <string name="vpn_status_up">VPN-процесс слушает локальный порт</string>
     <string name="vpn_status_off">Включён, запустится после включения ускорения</string>
@@ -525,13 +522,12 @@
     <string name="vpn_subscription">URL подписки</string>
     <string name="vpn_subscription_import">Импортировать подписку</string>
     <string name="vpn_subscription_added">Добавлено профилей: %1$d</string>
-    <string name="vpn_subscription_empty">В подписке не найдено профилей</string>
     <string name="vpn_profiles">Профили (%1$d)</string>
     <string name="vpn_delete">Удалить профиль</string>
     <string name="vpn_route">Что идёт через VPN</string>
     <string name="vpn_route_hint">Выберите сервисы и списки; остальное останется на byedpi.</string>
     <string name="vpn_all_traffic">Весь трафик через VPN</string>
-    <string name="vpn_all_traffic_sub">Не использовать byedpi для обычных доменов</string>
+    <string name="vpn_all_traffic_sub">Не использовать byedpi для обычных доменов; DNS также идёт через VPN</string>
     <string name="vpn_custom_domains">Свои домены через запятую</string>
     <string name="vpn_save_domains">Сохранить домены</string>
     <string name="vpn_dns">DNS для VPN (sing-box)</string>
@@ -540,8 +536,8 @@
     <string name="vpn_balance">Балансировать серверы</string>
     <string name="vpn_balance_sub">urltest выбирает самый быстрый из профилей</string>
     <string name="vpn_allow_insecure">Разрешить небезопасный TLS</string>
-    <string name="vpn_allow_insecure_sub">Только для тестовых серверов; отключает проверку сертификата</string>
-    <string name="vpn_security_note">Ключи и ссылки хранятся только на устройстве. TLS/Reality проверяется, если не включён небезопасный режим.</string>
+    <string name="vpn_allow_insecure_sub">Только для тестовых серверов; отключает проверку сертификата для всех VPN-профилей</string>
+    <string name="vpn_security_note">Ключи и ссылки хранятся только на устройстве и не входят в резервную копию. TLS/Reality проверяется, если не включён глобальный небезопасный режим.</string>
     <string name="vpn_bad_link">Не удалось разобрать ссылку</string>
     <string name="vpn_profile_added">Добавлен профиль: %1$s</string>
     <string name="vpn_multiple_added">Добавлено профилей: %1$d</string>
@@ -549,7 +545,6 @@
     <string name="vpn_links_hint">Можно вставить несколько ссылок, по одной на строку</string>
     <string name="vpn_ping">TCP-пинг</string>
     <string name="vpn_ping_result">%1$d мс</string>
-    <string name="vpn_ping_fail">нет ответа</string>
     <string name="vpn_rename">Переименовать профиль</string>
     <string name="vpn_rename_hint">Название</string>
     <string name="vpn_save">Сохранить</string>
@@ -581,6 +576,5 @@
     <string name="vpn_import_action">Импортировать</string>
     <string name="vpn_import_error">Ошибка импорта</string>
     <string name="vpn_copy">Копировать</string>
-    <string name="vpn_diagnostics_copied">Диагностика скопирована</string>
     <string name="vpn_expand">Развернуть профили</string>
 </resources>

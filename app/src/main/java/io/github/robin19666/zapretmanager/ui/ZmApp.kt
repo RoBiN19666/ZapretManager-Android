@@ -37,15 +37,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.unit.sp
+import androidx.core.net.toUri
 import io.github.robin19666.zapretmanager.byedpi.DpiEngine
 import io.github.robin19666.zapretmanager.core.EnginePhase
 import io.github.robin19666.zapretmanager.core.Power
@@ -100,6 +103,7 @@ private fun rememberDestinations(showVpn: Boolean): List<ZmDestination> = buildL
 @Composable
 fun ZmApp(vm: ZmViewModel) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     var current by rememberSaveable { mutableStateOf("dash") }
     // Подраздел «Ещё», куда пришли по ссылке (например, с баннера обновления).
     var settingsSection by rememberSaveable { mutableStateOf<String?>(null) }
@@ -116,7 +120,7 @@ fun ZmApp(vm: ZmViewModel) {
         if (result.resultCode == Activity.RESULT_OK) {
             DpiEngine.startNow()
         } else {
-            context.toast(context.getString(R.string.dlg_vpn_needed))
+            context.toast(resources.getString(R.string.dlg_vpn_needed))
         }
     }
 
@@ -362,7 +366,7 @@ fun ZmApp(vm: ZmViewModel) {
     // Автоприменение ссылки делает UI-процесс: в :tg SharedPreferences кэшируются
     // на процесс и не видят изменений из UI, из-за чего выключенная настройка
     // «Открывать Telegram при старте» продолжала открывать Telegram.
-    var appliedForStart by rememberSaveable { mutableStateOf(0L) }
+    var appliedForStart by rememberSaveable { mutableLongStateOf(0L) }
     var previousTgPhase by remember { mutableStateOf(tg.phase) }
     LaunchedEffect(tg.phase, tg.since) {
         val wasRunning = previousTgPhase == EnginePhase.RUNNING
@@ -377,7 +381,7 @@ fun ZmApp(vm: ZmViewModel) {
                     context.startActivity(
                         android.content.Intent(
                             android.content.Intent.ACTION_VIEW,
-                            android.net.Uri.parse(TgProxyController.link()),
+                            TgProxyController.link().toUri(),
                         ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
                     )
                 }

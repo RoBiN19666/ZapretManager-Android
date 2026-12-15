@@ -27,6 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -58,6 +59,7 @@ import io.github.robin19666.zapretmanager.R
 @Composable
 fun AutotuneScreen(vm: ZmViewModel, onBack: () -> Unit) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val state by Autotuner.state.collectAsState()
     val settings by vm.settings.collectAsState()
     val tuningActive by TuningGuard.active.collectAsState()
@@ -74,14 +76,14 @@ fun AutotuneScreen(vm: ZmViewModel, onBack: () -> Unit) {
         if (state.running) {
             Autotuner.cancel()
         } else if (tuningActive) {
-            context.toast(context.getString(R.string.at_busy))
+            context.toast(resources.getString(R.string.at_busy))
         } else {
             val consent = VpnService.prepare(context)
             if (consent != null) {
                 runCatching {
                     context.startActivity(consent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 }
-                context.toast(context.getString(R.string.at_vpn))
+                context.toast(resources.getString(R.string.at_vpn))
             } else {
                 Autotuner.start(context)
             }
@@ -185,9 +187,9 @@ fun AutotuneScreen(vm: ZmViewModel, onBack: () -> Unit) {
                             vm.refreshStrategies()
                             context.toast(
                                 if (profile != null) {
-                                    context.getString(R.string.at_applied_profile, profile)
+                                    resources.getString(R.string.at_applied_profile, profile)
                                 } else {
-                                    context.getString(R.string.at_applied, best.summary)
+                                    resources.getString(R.string.at_applied, best.summary)
                                 },
                             )
                         }
@@ -211,11 +213,11 @@ fun AutotuneScreen(vm: ZmViewModel, onBack: () -> Unit) {
                     Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         GhostButton(stringResource(R.string.at_copy), modifier = Modifier.weight(1f)) {
-                            context.copyToClipboard(context.getString(R.string.at_clip), best.candidate.args)
+                            context.copyToClipboard(resources.getString(R.string.at_clip), best.candidate.args)
                         }
                         GhostButton(stringResource(R.string.at_save_file), modifier = Modifier.weight(1f)) {
                             Autotuner.saveBest(context, best)
-                            context.toast(context.getString(R.string.at_saved_file))
+                            context.toast(resources.getString(R.string.at_saved_file))
                         }
                     }
                 }
@@ -232,7 +234,7 @@ fun AutotuneScreen(vm: ZmViewModel, onBack: () -> Unit) {
                     IconButton(
                         onClick = {
                             Autotuner.clear(context)
-                            context.toast(context.getString(R.string.at_results_cleared))
+                            context.toast(resources.getString(R.string.at_results_cleared))
                         },
                         enabled = !state.running,
                     ) {
@@ -295,9 +297,9 @@ fun AutotuneScreen(vm: ZmViewModel, onBack: () -> Unit) {
                         val profile = Autotuner.apply(context, result)
                         context.toast(
                             if (profile != null) {
-                                context.getString(R.string.at_applied_profile, profile)
+                                resources.getString(R.string.at_applied_profile, profile)
                             } else {
-                                context.getString(R.string.run_applied, result.candidate.label)
+                                resources.getString(R.string.run_applied, result.candidate.label)
                             },
                         )
                     },

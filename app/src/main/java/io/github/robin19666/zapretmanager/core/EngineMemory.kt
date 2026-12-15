@@ -1,6 +1,7 @@
 package io.github.robin19666.zapretmanager.core
 
 import android.content.Context
+import androidx.core.content.edit
 import java.io.File
 
 /**
@@ -62,7 +63,7 @@ private const val KEY_SCHEDULE_PAUSED = "schedule_paused"
     }.getOrNull()
 
     fun setDpiWanted(context: Context, wanted: Boolean) {
-        prefs(context).edit().putBoolean(KEY_DPI_WANTED, wanted).commit()
+        prefs(context).edit(commit = true) { putBoolean(KEY_DPI_WANTED, wanted) }
         writeFlag(context, "dpi_wanted", wanted)
     }
 
@@ -75,24 +76,24 @@ private const val KEY_SCHEDULE_PAUSED = "schedule_paused"
  * отсчёт заново при каждом открытии приложения.
  */
 fun setStartedAt(context: Context, kind: String, ts: Long) {
-    prefs(context).edit().putLong(KEY_STARTED_AT + kind, ts).apply()
+    prefs(context).edit { putLong(KEY_STARTED_AT + kind, ts) }
 }
 
 fun startedAt(context: Context, kind: String): Long =
     prefs(context).getLong(KEY_STARTED_AT + kind, 0L)
 
 fun clearStartedAt(context: Context, kind: String) {
-    prefs(context).edit().remove(KEY_STARTED_AT + kind).apply()
+    prefs(context).edit { remove(KEY_STARTED_AT + kind) }
 }
 
     fun setTgWanted(context: Context, wanted: Boolean) {
-        prefs(context).edit().putBoolean(KEY_TG_WANTED, wanted).commit()
+        prefs(context).edit(commit = true) { putBoolean(KEY_TG_WANTED, wanted) }
         writeFlag(context, "tg_wanted", wanted)
     }
 
 /** true, если движок выключило расписание (а не пользователь). */
 fun setSchedulePaused(context: Context, paused: Boolean) {
-    prefs(context).edit().putBoolean(KEY_SCHEDULE_PAUSED, paused).apply()
+    prefs(context).edit { putBoolean(KEY_SCHEDULE_PAUSED, paused) }
 }
 
 fun schedulePaused(context: Context): Boolean = prefs(context).getBoolean(KEY_SCHEDULE_PAUSED, false)
@@ -122,18 +123,18 @@ fun schedulePaused(context: Context): Boolean = prefs(context).getBoolean(KEY_SC
             )
             return false
         }
-        store.edit()
-            .putInt(KEY_RESTARTS + kind, count + 1)
-            .putLong(KEY_WINDOW + kind, nextStart)
-            .commit()
+        store.edit(commit = true) {
+            putInt(KEY_RESTARTS + kind, count + 1)
+            putLong(KEY_WINDOW + kind, nextStart)
+        }
         return true
     }
 
     /** Пользователь сам остановил движок — счётчик автоперезапусков больше не нужен. */
     fun resetRestarts(context: Context, kind: String) {
-        prefs(context).edit()
-            .remove(KEY_RESTARTS + kind)
-            .remove(KEY_WINDOW + kind)
-            .commit()
+        prefs(context).edit(commit = true) {
+            remove(KEY_RESTARTS + kind)
+            remove(KEY_WINDOW + kind)
+        }
     }
 }

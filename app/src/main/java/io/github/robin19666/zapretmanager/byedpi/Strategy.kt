@@ -252,33 +252,141 @@ object Strategies {
             .filter { it.isNotBlank() }
         val filtered = filterTokens(parsed)
         if (filtered.dropped.isNotEmpty()) {
-            LogBus.w("Стратегии", "Отброшены аргументы, меняющие bind/daemon: ${filtered.dropped}")
+            LogBus.w("Стратегии", "Отброшены недопустимые аргументы byedpi: ${filtered.dropped}")
         }
         return filtered.tokens
     }
 
     /**
-     * Флаги, которые стратегия не имеет права задавать: они меняют адрес и порт
-     * прослушивания, уводят процесс в daemon или включают прозрачный режим
-     * (в нём SOCKS-порт не открывается, и туннель не поднимется).
+     * Описание короткой опции byedpi: берёт ли она значение и запрещена ли.
+     *
+     * Фильтр обязан разбирать именно грамматику getopt, а не только смотреть на
+     * первый символ токена. Иначе `-Ni 0.0.0.0` (бандл `-N` + `-i`), `--i`
+     * (сокращение getopt) или опция, съевшая финальный `--ip`, обходили защиту.
      */
-    private val BLOCKED_FLAGS = setOf(
-        "-i", "--ip",
-        "-p", "--port",
-        "-w", "--pidfile",
-        "-D", "--daemon",
-        "-E", "--transparent",
+    private data class OptionSpec(val takesValue: Boolean, val blocked: Boolean = false)
+
+    private val SHORT_OPTIONS: Map<Char, OptionSpec> = mapOf(
+        'D' to OptionSpec(false, true), // daemon
+        'w' to OptionSpec(true, true),  // pidfile
+        'N' to OptionSpec(false),
+        'X' to OptionSpec(false),
+        'U' to OptionSpec(false),
+        'h' to OptionSpec(false),
+        'v' to OptionSpec(false),
+        'i' to OptionSpec(true, true),  // listen address
+        'p' to OptionSpec(true, true),  // listen port
+        'E' to OptionSpec(false, true), // transparent mode
+        'I' to OptionSpec(true),
+        'b' to OptionSpec(true),
+        'c' to OptionSpec(true),
+        'x' to OptionSpec(true),
+        'F' to OptionSpec(false),
+        'A' to OptionSpec(true),
+        'L' to OptionSpec(true),
+        'u' to OptionSpec(true),
+        'T' to OptionSpec(true),
+        'W' to OptionSpec(true),
+        'B' to OptionSpec(true),
+        'y' to OptionSpec(true, true),  // cache-file: запись в произвольный файл
+        'K' to OptionSpec(true),
+        'H' to OptionSpec(true),
+        'V' to OptionSpec(true),
+        'R' to OptionSpec(true),
+        's' to OptionSpec(true),
+        'd' to OptionSpec(true),
+        'o' to OptionSpec(true),
+        'q' to OptionSpec(true),
+        'f' to OptionSpec(true),
+        'S' to OptionSpec(false),
+        'n' to OptionSpec(true),
+        't' to OptionSpec(true),
+        'l' to OptionSpec(true),
+        'O' to OptionSpec(true),
+        'Q' to OptionSpec(true),
+        'e' to OptionSpec(true),
+        'M' to OptionSpec(true),
+        'r' to OptionSpec(true),
+        'm' to OptionSpec(true),
+        'a' to OptionSpec(true),
+        'g' to OptionSpec(true),
+        'Z' to OptionSpec(false),
+        'z' to OptionSpec(true),
+        'Y' to OptionSpec(false),
+        'P' to OptionSpec(true),
+        'j' to OptionSpec(true),
+        'C' to OptionSpec(true),
+        '0' to OptionSpec(false),
+        '#' to OptionSpec(true),
+        '/' to OptionSpec(true),
     )
 
-    /** У этих флагов значение идёт отдельным токеном — его тоже нужно снять. */
-    private val VALUE_FLAGS = setOf("-i", "--ip", "-p", "--port", "-w", "--pidfile")
+    private val LONG_OPTIONS: Map<String, OptionSpec> = mapOf(
+        "daemon" to SHORT_OPTIONS.getValue('D'),
+        "pidfile" to SHORT_OPTIONS.getValue('w'),
+        "no-domain" to SHORT_OPTIONS.getValue('N'),
+        "no-ipv6" to SHORT_OPTIONS.getValue('X'),
+        "no-udp" to SHORT_OPTIONS.getValue('U'),
+        "help" to SHORT_OPTIONS.getValue('h'),
+        "version" to SHORT_OPTIONS.getValue('v'),
+        "ip" to SHORT_OPTIONS.getValue('i'),
+        "port" to SHORT_OPTIONS.getValue('p'),
+        "transparent" to SHORT_OPTIONS.getValue('E'),
+        "conn-ip" to SHORT_OPTIONS.getValue('I'),
+        "buf-size" to SHORT_OPTIONS.getValue('b'),
+        "max-conn" to SHORT_OPTIONS.getValue('c'),
+        "debug" to SHORT_OPTIONS.getValue('x'),
+        "tfo" to SHORT_OPTIONS.getValue('F'),
+        "auto" to SHORT_OPTIONS.getValue('A'),
+        "auto-mode" to SHORT_OPTIONS.getValue('L'),
+        "cache-ttl" to SHORT_OPTIONS.getValue('u'),
+        "tcp-timeout" to SHORT_OPTIONS.getValue('T'),
+        "tls-timeout" to SHORT_OPTIONS.getValue('W'),
+        "copy" to SHORT_OPTIONS.getValue('B'),
+        "cache-file" to SHORT_OPTIONS.getValue('y'),
+        "proto" to SHORT_OPTIONS.getValue('K'),
+        "hosts" to SHORT_OPTIONS.getValue('H'),
+        "pf" to SHORT_OPTIONS.getValue('V'),
+        "round" to SHORT_OPTIONS.getValue('R'),
+        "split" to SHORT_OPTIONS.getValue('s'),
+        "disorder" to SHORT_OPTIONS.getValue('d'),
+        "oob" to SHORT_OPTIONS.getValue('o'),
+        "disoob" to SHORT_OPTIONS.getValue('q'),
+        "fake" to SHORT_OPTIONS.getValue('f'),
+        "md5sig" to SHORT_OPTIONS.getValue('S'),
+        "fake-sni" to SHORT_OPTIONS.getValue('n'),
+        "ttl" to SHORT_OPTIONS.getValue('t'),
+        "fake-data" to SHORT_OPTIONS.getValue('l'),
+        "fake-offset" to SHORT_OPTIONS.getValue('O'),
+        "fake-tls-mod" to SHORT_OPTIONS.getValue('Q'),
+        "oob-data" to SHORT_OPTIONS.getValue('e'),
+        "mod-http" to SHORT_OPTIONS.getValue('M'),
+        "tlsrec" to SHORT_OPTIONS.getValue('r'),
+        "tlsminor" to SHORT_OPTIONS.getValue('m'),
+        "udp-fake" to SHORT_OPTIONS.getValue('a'),
+        "def-ttl" to SHORT_OPTIONS.getValue('g'),
+        "wait-send" to SHORT_OPTIONS.getValue('Z'),
+        "await-int" to SHORT_OPTIONS.getValue('z'),
+        "drop-sack" to SHORT_OPTIONS.getValue('Y'),
+        "protect-path" to SHORT_OPTIONS.getValue('P'),
+        "ipset" to SHORT_OPTIONS.getValue('j'),
+        "connect-to" to SHORT_OPTIONS.getValue('C'),
+        "rst" to SHORT_OPTIONS.getValue('0'),
+        "comment" to SHORT_OPTIONS.getValue('#'),
+        "cache-merge" to SHORT_OPTIONS.getValue('/'),
+    )
 
     data class TokenFilterResult(val tokens: List<String>, val dropped: List<String>)
 
     /**
-     * Убирает из готового списка токенов запрещённые флаги **вместе со их
-     * значениями**: раньше вырезался только сам флаг, и `-i 0.0.0.0`
-     * превращался в бесхозный аргумент `0.0.0.0`.
+     * Оставляет только заранее известные опции byedpi с их значениями.
+     *
+     * Важны три свойства:
+     *  * запрещённые опции удаляются целиком, включая значение;
+     *  * опция, которой не хватает значения в конце строки, удаляется — иначе
+     *    она съест добавленный сервисом `--ip 127.0.0.1`;
+     *  * «висячие» значения и неизвестные опции не остаются перед финальными
+     *    `--ip/--port`: они могли бы остановить разбор getopt до них.
      */
     internal fun filterTokens(parsed: List<String>): TokenFilterResult {
         val kept = ArrayList<String>(parsed.size)
@@ -286,30 +394,115 @@ object Strategies {
         var index = 0
         while (index < parsed.size) {
             val token = parsed[index]
-            val longName = token.substringBefore('=')
-            val isLong = token.startsWith("--")
-            // Короткий флаг может быть слит со значением: -i127.0.0.1, -p8080.
-            val shortName = if (!isLong && token.startsWith("-") && token.length >= 2) token.substring(0, 2) else null
-            val name = if (isLong) longName else shortName
 
-            if (name == null || name !in BLOCKED_FLAGS) {
-                kept += token
+            if (token == "--") {
+                dropped += token
                 index++
                 continue
             }
 
-            dropped += token
-            // Значение отдельным токеном есть только у длинной формы без "="
-            // и у короткой формы ровно из двух символов.
-            val separateValue = name in VALUE_FLAGS &&
-                !token.contains('=') &&
-                (if (isLong) true else token.length == 2)
-            if (separateValue && index + 1 < parsed.size) {
-                dropped += parsed[index + 1]
-                index += 2
-            } else {
-                index++
+            if (token.startsWith("--")) {
+                val equal = token.indexOf('=')
+                val name = if (equal >= 0) token.substring(2, equal) else token.substring(2)
+                val attached = if (equal >= 0) token.substring(equal + 1) else null
+                val spec = LONG_OPTIONS[name]
+                when {
+                    spec == null -> {
+                        // Сокращения getopt (--po) и неизвестные опции запрещены.
+                        dropped += token
+                        index++
+                    }
+                    spec.takesValue && !spec.blocked -> {
+                        if (attached != null) {
+                            kept += token
+                            index++
+                        } else if (index + 1 < parsed.size) {
+                            kept += token
+                            kept += parsed[index + 1]
+                            index += 2
+                        } else {
+                            dropped += token
+                            index++
+                        }
+                    }
+                    spec.takesValue -> {
+                        dropped += token
+                        if (attached == null && index + 1 < parsed.size) {
+                            dropped += parsed[index + 1]
+                            index += 2
+                        } else {
+                            index++
+                        }
+                    }
+                    // Опция без значения не имеет права быть с "=значением".
+                    attached != null || spec.blocked -> {
+                        dropped += token
+                        index++
+                    }
+                    else -> {
+                        kept += token
+                        index++
+                    }
+                }
+                continue
             }
+
+            if (token.startsWith("-") && token.length > 1) {
+                val cluster = token.substring(1)
+                var pos = 0
+                var safe = true
+                var consumeNext = false
+                var blockedNeedsNext = false
+                while (pos < cluster.length) {
+                    val spec = SHORT_OPTIONS[cluster[pos]]
+                    if (spec == null) {
+                        safe = false
+                        break
+                    }
+                    if (spec.blocked) {
+                        safe = false
+                        // Если значение запрещённой опции идёт отдельным токеном,
+                        // забираем и его, чтобы оно не осталось висячим.
+                        blockedNeedsNext = spec.takesValue && pos == cluster.lastIndex
+                        break
+                    }
+                    if (spec.takesValue) {
+                        val attached = pos < cluster.lastIndex
+                        if (!attached) {
+                            // Значение идёт следующим токеном. Если его нет —
+                            // опцию нельзя оставлять: она съест финальный --ip.
+                            if (index + 1 >= parsed.size) {
+                                safe = false
+                            } else {
+                                consumeNext = true
+                            }
+                        }
+                        pos = cluster.length
+                    } else {
+                        pos++
+                    }
+                }
+
+                if (safe) {
+                    kept += token
+                    if (consumeNext) kept += parsed[index + 1]
+                    index += if (consumeNext) 2 else 1
+                } else {
+                    dropped += token
+                    if (blockedNeedsNext && index + 1 < parsed.size) {
+                        dropped += parsed[index + 1]
+                        index += 2
+                    } else {
+                        index++
+                    }
+                }
+                continue
+            }
+
+            // Одиночный токен без дефиса не является опцией. В командной строке
+            // byedpi он не нужен, но может остановить getopt перед --ip/--port.
+            dropped += token
+            index++
         }
         return TokenFilterResult(kept, dropped)
     }

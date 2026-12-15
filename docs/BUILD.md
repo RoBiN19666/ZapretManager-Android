@@ -5,11 +5,12 @@
 | Компонент | Версия | Зачем |
 | --- | --- | --- |
 | JDK | 17 | Gradle, AGP, keytool |
-| Android SDK Platform | 35 | `compileSdk` |
-| Android Build-Tools | 35.0.0 | aapt2, d8 |
+| Gradle | 9.9.4 (wrapper) | сборка; запускается через `gradlew` |
+| Android SDK Platform | 37.2 | `compileSdk` |
+| Android Build-Tools | 36.0.0 | aapt2, d8 |
 | Android NDK | 27.0.12077973 | byedpi (C), tun2socks (C), Go-рантайм |
 | CMake | 3.22.1 | сборка `libzapretnative.so` |
-| Go | 1.25+ | сборка `libtgwsproxy.so` |
+| Go | 1.26.0+ | сборка `libtgwsproxy.so` и `libsingbox.so` |
 | Git | любая | сабмодули |
 
 ## Клонирование
@@ -31,7 +32,7 @@ git submodule update --init --recursive
 
 ## Порядок сборки
 
-1. **Go-рантайм** (собирается один раз и при обновлении сабмодуля):
+1. **Go-рантаймы** (собираются один раз и при обновлении исходников):
 
    ```powershell
    # Windows
@@ -47,6 +48,20 @@ git submodule update --init --recursive
 
    Итог: `app/src/main/jniLibs/arm64-v8a/libtgwsproxy.so` и `.../armeabi-v7a/...`.
 
+   ```powershell
+   # Windows
+   .\scripts\build-singbox.ps1
+   ```
+
+   ```bash
+   # Linux / CI
+   bash scripts/build-singbox.sh
+   ```
+
+   Скрипт клонирует sing-box v1.14.8 в `build/singbox-src`, проверяет commit и
+   собирает `app/build/singboxLibs/{arm64-v8a,armeabi-v7a}/libsingbox.so`.
+   Готовая библиотека в git не хранится.
+
 2. **APK** — Gradle сам вызывает CMake (byedpi) и ndk-build (tun2socks):
 
    ```bash
@@ -56,9 +71,12 @@ git submodule update --init --recursive
 
    Готовые файлы: `app/build/outputs/apk/{debug,release}/`. Сборка идёт **по ABI**:
 
-   * `app-arm64-v8a-release-unsigned.apk` (≈6.4 МБ)
-   * `app-armeabi-v7a-release-unsigned.apk` (≈6.6 МБ)
-   * `app-universal-release-unsigned.apk` (≈11 МБ) — оба комплекта нативных библиотек
+   * `app-arm64-v8a-release-unsigned.apk`
+   * `app-armeabi-v7a-release-unsigned.apk`
+   * `app-universal-release-unsigned.apk` — оба комплекта нативных библиотек
+
+   Точные размеры зависят от версии sing-box и Go; актуальные значения смотрите
+   в описании конкретного GitHub Release. Обе ABI получают ядро VPN.
 
    ABI-сплиты включены в `app/build.gradle.kts` (`splits { abi { … } }`). CI подписывает
    все три и публикует как `ZapretManager-Android-<abi>-v<версия>.apk` с отдельными
@@ -81,7 +99,7 @@ git submodule update --init --recursive
 
 Что делает workflow:
 
-* запускает unit-тесты и `lintDebug`;
+* запускает unit-тесты, `lintDebug` и пробную `assembleRelease` (без публикации);
 * собирает `libtgwsproxy.so` и release APK с версией из `version.txt` и
   `versionCode` из `version-code.txt`;
 * в отдельном release-job готовит публикуемый APK и контрольные суммы
@@ -92,8 +110,9 @@ git submodule update --init --recursive
   (коммит `[skip ci]`), чтобы следующий релиз не совпал с предыдущим.
 
 Обычные коммиты и pull request-ы проверяются отдельным workflow **Check**
-(`.github/workflows/check.yml`): он устанавливает SDK/NDK и запускает
-`:app:testDebugUnitTest :app:lintDebug`, ничего не публикуя.
+(`.github/workflows/check.yml`): он собирает Go-рантаймы, устанавливает
+SDK/NDK и запускает `:app:testDebugUnitTest :app:lintDebug :app:assembleRelease`,
+ничего не публикуя.
 
 `.github/workflows/upstream.yml` по-прежнему раз в неделю подтягивает сабмодули из upstream —
 но это только коммит в репозиторий, релиз после него не собирается автоматически.
@@ -104,7 +123,8 @@ git submodule update --init --recursive
 | --- | --- |
 | `Сабмодуль hev-socks5-tunnel не инициализирован` | `git submodule update --init --recursive` |
 | `NDK ... не найден` | `sdkmanager "ndk;27.0.12077973"` и `local.properties` с `sdk.dir` |
-| `Go не найден` | Установите Go 1.25+, либо `.\scripts\build-tgws.ps1 -GoExe C:\Go\bin\go.exe` |
+| `Go не найден` | Установите Go 1.26.0+, либо `.\scripts\build-tgws.ps1 -GoExe C:\Go\bin\go.exe` |
+| `Не собрана libsingbox.so` | Выполните `scripts/build-singbox.*`; нужен Go 1.26.0+ и сеть для загрузки исходника |
 | `Неверная архитектура ELF` | Не совпали ABI/API при сборке Go: проверьте `$ANDROID_NDK_ROOT` |
 | `UnsatisfiedLinkError: dlopen failed: libtgwsproxy.so` | Go-рантайм не собрался или не попал в `jniLibs`: выполните `scripts/build-tgws.*` и проверьте, что файл 16 КБ-выровнен |
 | `Не инициализированы сабмодули` | `git submodule update --init --recursive` (Gradle сам скажет, каких файлов не хватает) |

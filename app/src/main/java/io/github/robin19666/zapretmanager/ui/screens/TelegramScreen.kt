@@ -28,6 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -69,6 +70,7 @@ fun TelegramScreen(
     settings: AppSettings,
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     var port by rememberSaveable(settings.tgPort) { mutableStateOf(settings.tgPort.toString()) }
     var domain by rememberSaveable(settings.tgMaskingDomain) { mutableStateOf(settings.tgMaskingDomain) }
     val routes = listOf(
@@ -182,7 +184,7 @@ fun TelegramScreen(
                     val fresh = TgSecret.regenerate(context)
                     LogBus.i("Telegram", "Ключ перегенерирован: ${TgSecret.fingerprint(fresh)}")
                     if (status.running) TgProxyController.restart()
-                    context.toast(context.getString(R.string.tg_regen_done))
+                    context.toast(resources.getString(R.string.tg_regen_done))
                 }
                 Text(
                     stringResource(R.string.tg_regen_note),
@@ -286,7 +288,7 @@ fun TelegramScreen(
                     if (status.running) {
                         TgProxyController.stop()
                     }
-                    context.toast(context.getString(R.string.tg_saved))
+                    context.toast(resources.getString(R.string.tg_saved))
                 }
             }
         }
@@ -345,7 +347,7 @@ fun TelegramScreen(
                             .orEmpty()
                             .take(600)
                         val trace = io.github.robin19666.zapretmanager.core.TgTrace.tail(context, 10)
-                        context.copyToClipboard(context.getString(R.string.tg_report_clip), tgReport(context, status, settings, crash, trace))
+                        context.copyToClipboard(resources.getString(R.string.tg_report_clip), tgReport(context, status, settings, crash, trace))
                     }
                 }
                 Text(

@@ -203,6 +203,20 @@ class RemoteVpnTest {
     }
 
     @Test
+    fun importIsCappedAtSafeProfileCount() {
+        val links = (0 until 250).joinToString("\n") {
+            "trojan://secret@example.com:443?sni=example.com#Profile-$it"
+        }
+        assertEquals(RemoteVpnProfile.MAX_IMPORT_PROFILES, RemoteVpnProfile.parseLinks(links).size)
+        assertEquals(RemoteVpnProfile.MAX_IMPORT_PROFILES, RemoteVpnProfile.parseSubscription(links).size)
+
+        val history = RemoteVpnProfile.parseLinks(links)
+        val (saved, added) = RemoteVpnStore.addAll("", history)
+        assertEquals(30, added)
+        assertEquals(30, RemoteVpnStore.profiles(saved).size)
+    }
+
+    @Test
     fun configRoutesSelectedServicesToRemoteAndRestToByedpi() {
         val profile = RemoteVpnProfile(
             id = "p1",
@@ -232,6 +246,34 @@ class RemoteVpnTest {
             .first { it.optString("outbound") == "proxy" }
         assertEquals("proxy", rule.getString("outbound"))
         assertTrue(rule.getJSONArray("domain_suffix").length() > 0)
+    }
+
+    @Test
+    fun fullVpnRoutesDnsThroughRemote() {
+        val profile = RemoteVpnProfile(
+            id = "p1",
+            name = "Test",
+            protocol = "vless",
+            server = "example.com",
+            port = 443,
+            uuid = "123e4567-e89b-12d3-a456-426614174000",
+            tls = true,
+            sni = "example.com",
+        )
+        val settings = AppSettings(
+            remoteVpnEnabled = true,
+            remoteVpnAllTraffic = true,
+            remoteVpnAuto = false,
+            remoteVpnActiveId = "p1",
+        )
+        val root = JSONObject(SingBoxConfig.build(context, settings, listOf(profile))!!)
+        val route = root.getJSONObject("route")
+        assertEquals("proxy", route.getString("final"))
+        val rules = route.getJSONArray("rules")
+        val dnsRule = (0 until rules.length())
+            .map { rules.getJSONObject(it) }
+            .first { it.optInt("port", -1) == 53 }
+        assertEquals("proxy", dnsRule.getString("outbound"))
     }
 
     @Test
@@ -635,24 +677,29 @@ class RemoteVpnTest {
     }
 
     @Test
-    fun profileAllowInsecureFromLinkIsHonored() {
-        val profile = RemoteVpnProfile(
-            id = "selfsigned",
-            name = "Self-signed",
-            protocol = "trojan",
-            server = "example.com",
-            port = 443,
-            password = "secret",
-            tls = true,
-            sni = "example.com",
-            allowInsecure = true,
+    fun linkAllowInsecureIsIgnoredWithoutGlobalToggle() {
+        val profile = RemoteVpnProfile.parseLink(
+            "trojan://secret@example.com:443?sni=example.com&allowInsecure=1#Self-signed",
+        )!!
+        val unsafe = AppSettings(
+            remoteVpnEnabled = true,
+            remoteVpnActiveId = profile.id,
+            remoteVpnAuto = false,
+            remoteVpnAllowInsecure = false,
         )
-        val settings = AppSettings(remoteVpnEnabled = true, remoteVpnActiveId = "selfsigned", remoteVpnAuto = false)
-        val root = JSONObject(SingBoxConfig.build(context, settings, listOf(profile))!!)
+        val root = JSONObject(SingBoxConfig.build(context, unsafe, listOf(profile))!!)
         val outbounds = root.getJSONArray("outbounds")
         val remote = (0 until outbounds.length())
             .map { outbounds.getJSONObject(it) }
-            .first { it.optString("tag") == "remote-selfsigned" }
-        assertTrue(remote.getJSONObject("tls").getBoolean("insecure"))
+            .first { it.optString("tag") == "remote-${profile.id}" }
+        assertTrue(!remote.getJSONObject("tls").optBoolean("insecure", false))
+
+        val confirmed = unsafe.copy(remoteVpnAllowInsecure = true)
+        val confirmedRoot = JSONObject(SingBoxConfig.build(context, confirmed, listOf(profile))!!)
+        val confirmedOutbounds = confirmedRoot.getJSONArray("outbounds")
+        val confirmedRemote = (0 until confirmedOutbounds.length())
+            .map { confirmedOutbounds.getJSONObject(it) }
+            .first { it.optString("tag") == "remote-${profile.id}" }
+        assertTrue(confirmedRemote.getJSONObject("tls").getBoolean("insecure"))
     }
 }

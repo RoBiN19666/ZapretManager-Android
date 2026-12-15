@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.util.Log
+import androidx.core.content.IntentCompat
 import io.github.robin19666.zapretmanager.byedpi.ByeDpiVpnService
 import io.github.robin19666.zapretmanager.byedpi.DpiEngine
 import io.github.robin19666.zapretmanager.tgproxy.TgProxyService
@@ -93,7 +94,9 @@ class InstallResultReceiver : BroadcastReceiver() {
         val message = intent?.getStringExtra(android.content.pm.PackageInstaller.EXTRA_STATUS_MESSAGE)
         when (status) {
             android.content.pm.PackageInstaller.STATUS_PENDING_USER_ACTION -> {
-                val confirm = intent?.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
+                val confirm = intent?.let {
+                    IntentCompat.getParcelableExtra(it, Intent.EXTRA_INTENT, Intent::class.java)
+                }
                 if (confirm != null) {
                     confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     runCatching { context.startActivity(confirm) }

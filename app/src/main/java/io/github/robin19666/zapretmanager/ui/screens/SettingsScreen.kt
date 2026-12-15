@@ -48,6 +48,8 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -57,6 +59,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -151,6 +154,7 @@ fun SettingsScreen(
     onOpenHosts: () -> Unit = {},
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     androidx.activity.compose.BackHandler(enabled = section != null) { onSectionChange(null) }
     val logs by io.github.robin19666.zapretmanager.core.LogBus.lines.collectAsState()
@@ -159,8 +163,8 @@ fun SettingsScreen(
     var apps by remember { mutableStateOf<List<AppEntry>>(emptyList()) }
     var backupMessage by remember { mutableStateOf("") }
     var backupBusy by remember { mutableStateOf(false) }
-    var storageData by remember { mutableStateOf(0L) }
-    var storageCache by remember { mutableStateOf(0L) }
+    var storageData by remember { mutableLongStateOf(0L) }
+    var storageCache by remember { mutableLongStateOf(0L) }
 
     LaunchedEffect(Unit) {
         val sizes = withContext(Dispatchers.IO) {
@@ -178,7 +182,7 @@ fun SettingsScreen(
             backupBusy = true
             scope.launch {
                 val report = io.github.robin19666.zapretmanager.core.Backup.import(context, uri)
-                backupMessage = report.summary + context.getString(R.string.set_restart_hint)
+                backupMessage = report.summary + resources.getString(R.string.set_restart_hint)
                 backupBusy = false
             }
         }
@@ -192,7 +196,7 @@ fun SettingsScreen(
 
     // Разрешения выдаются в системных экранах; при возврате в приложение
     // состав композиции не меняется, поэтому обновляем проверки по ON_RESUME.
-    var permissionEpoch by remember { mutableStateOf(0) }
+    var permissionEpoch by remember { mutableIntStateOf(0) }
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -259,7 +263,7 @@ fun SettingsScreen(
                 Spacer(Modifier.height(8.dp))
                 PrimaryButton(stringResource(R.string.set_dns_save), modifier = Modifier.fillMaxWidth()) {
                     vm.updateSettings { it.copy(vpnDns = dns.trim()) }
-                    context.toast(context.getString(R.string.set_dns_saved))
+                    context.toast(resources.getString(R.string.set_dns_saved))
                 }
 
                 Spacer(Modifier.height(12.dp))
@@ -279,9 +283,9 @@ fun SettingsScreen(
                                     vm.updateSettings { it.copy(splitMode = mode, splitApps = base) }
                                     context.toast(
                                         if (base.isEmpty()) {
-                                            context.getString(R.string.set_base_missing)
+                                            resources.getString(R.string.set_base_missing)
                                         } else {
-                                            context.getString(R.string.set_base_added, base.size)
+                                            resources.getString(R.string.set_base_added, base.size)
                                         },
                                     )
                                 } else {
@@ -318,7 +322,7 @@ fun SettingsScreen(
                         val withBase = io.github.robin19666.zapretmanager.core.BaseApps
                             .withBase(context, settings.splitApps)
                         vm.updateSettings { it.copy(splitApps = withBase) }
-                        context.toast(context.getString(R.string.set_apps_added, withBase.size - before))
+                        context.toast(resources.getString(R.string.set_apps_added, withBase.size - before))
                     }
                     if (settings.splitMode == SplitMode.INCLUDE && settings.splitApps.isEmpty()) {
                         Text(
@@ -403,7 +407,7 @@ fun SettingsScreen(
                         storageData = sizes.first
                         storageCache = sizes.second
                         context.toast(
-                            context.getString(
+                            resources.getString(
                                 R.string.set_freed,
                                 io.github.robin19666.zapretmanager.core.Versions.humanBytes(freed),
                             ),
@@ -441,11 +445,11 @@ fun SettingsScreen(
                                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                 }
                                 context.startActivity(
-                                    Intent.createChooser(intent, context.getString(R.string.set_save_backup))
+                                    Intent.createChooser(intent, resources.getString(R.string.set_save_backup))
                                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                                 )
-                                backupMessage = context.getString(R.string.set_backup_ready, file.name)
-                            }.onFailure { backupMessage = context.getString(R.string.set_backup_failed, it.message) }
+                                backupMessage = resources.getString(R.string.set_backup_ready, file.name)
+                            }.onFailure { backupMessage = resources.getString(R.string.set_backup_failed, it.message) }
                             backupBusy = false
                         }
                     }
@@ -593,16 +597,16 @@ fun SettingsScreen(
                         }
                     }
                     GhostButton(stringResource(R.string.set_copy), modifier = Modifier.weight(1f)) {
-                        context.copyToClipboard(context.getString(R.string.set_log), LogBus.exportText())
+                        context.copyToClipboard(resources.getString(R.string.set_log), LogBus.exportText())
                     }
                     GhostButton(stringResource(R.string.set_save_to_file), modifier = Modifier.weight(1f)) {
                         runCatching {
                             val file = LogExport.write(context)
                             context.startActivity(
-                                Intent.createChooser(LogExport.shareIntent(context, file), context.getString(R.string.set_log)),
+                                Intent.createChooser(LogExport.shareIntent(context, file), resources.getString(R.string.set_log)),
                             )
                         }.onFailure {
-                            LogBus.w("Журнал", context.getString(R.string.set_save_failed, it.message))
+                            LogBus.w("Журнал", resources.getString(R.string.set_save_failed, it.message))
                         }
                     }
                 }
@@ -630,7 +634,7 @@ fun SettingsScreen(
                     }
                     IconButton(onClick = {
                         val text = logs.takeLast(300).joinToString("\n") { "${it.tag}: ${it.message}" }
-                        context.copyToClipboard(context.getString(R.string.set_log), text)
+                        context.copyToClipboard(resources.getString(R.string.set_log), text)
                     }) {
                         Icon(
                             Icons.Rounded.ContentCopy,

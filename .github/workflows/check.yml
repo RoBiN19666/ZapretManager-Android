@@ -1,8 +1,8 @@
 name: Check
 
-# Проверка обычных коммитов и pull request-ов: unit-тесты и lint, без сборки
-# релиза. Релизный workflow (android.yml) запускается вручную или тегом и здесь
-# сознательно не дублируется, чтобы не публиковать артефакты на каждый push.
+# Проверка обычных коммитов и pull request-ов: unit-тесты, lint и пробная
+# release-сборка без публикации. Релизный workflow (android.yml) запускается
+# вручную или тегом и публикует подписанные APK только по требованию.
 
 on:
   push:
@@ -20,7 +20,7 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -47,10 +47,21 @@ jobs:
             exit 1
           fi
           yes | "$SDKMANAGER" --licenses > /dev/null || true
-          "$SDKMANAGER" --install "platforms;android-35" "build-tools;35.0.0" "ndk;27.0.12077973" "cmake;3.22.1"
+          "$SDKMANAGER" --install "platforms;android-37.2" "build-tools;36.0.0" "ndk;27.0.12077973" "cmake;3.22.1"
+
+      - name: Go 1.26.0
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version: '1.26.0'
+
+      - name: Native remote VPN engine (libsingbox.so)
+        run: bash scripts/build-singbox.sh
+
+      - name: Native Telegram runtime (libtgwsproxy.so)
+        run: bash scripts/build-tgws.sh
 
       - name: Gradle cache
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: |
             ~/.gradle/caches
@@ -61,14 +72,14 @@ jobs:
           restore-keys: |
             gradle-${{ runner.os }}-
 
-      - name: Unit tests, UI tests and lint
+      - name: Unit tests, UI tests, lint and release build
         run: |
           chmod +x gradlew
-          ./gradlew :app:testDebugUnitTest :app:lintDebug --no-daemon --stacktrace
+          ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleRelease --no-daemon --stacktrace
 
       - name: Upload reports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: reports
           if-no-files-found: ignore

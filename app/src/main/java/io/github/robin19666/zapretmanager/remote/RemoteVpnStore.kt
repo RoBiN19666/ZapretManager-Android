@@ -38,7 +38,7 @@ object RemoteVpnStore {
         val current = profiles(json).toMutableList()
         var added = 0
         links.forEach { profile ->
-            if (current.none { it.id == profile.id }) {
+            if (current.size < MAX_PROFILES && current.none { it.id == profile.id }) {
                 current += profile
                 added++
             }

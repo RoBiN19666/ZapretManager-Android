@@ -396,7 +396,6 @@ object RemoteVpn {
             if (active.alpn.isNotEmpty()) append(" | alpn=${active.alpn.joinToString(",")}")
             if (active.flow.isNotBlank()) append(" | flow=${active.flow}")
             append(" | uuid=${active.uuid.isNotBlank()} pass=${active.password.length}")
-            if (active.allowInsecure) append(" | insecure")
             if (active.obfs.isNotBlank()) append(" | obfs=${active.obfs}")
         }
     }

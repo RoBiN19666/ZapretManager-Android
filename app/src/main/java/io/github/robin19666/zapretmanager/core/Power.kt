@@ -5,7 +5,7 @@ import android.app.usage.UsageStatsManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
+import androidx.core.net.toUri
 import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
@@ -35,7 +35,6 @@ object Power {
     private const val FLAG = Intent.FLAG_ACTIVITY_NEW_TASK
 
     fun isIgnoring(context: Context): Boolean {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return true
         val manager = context.getSystemService(PowerManager::class.java)
         if (manager != null && manager.isIgnoringBatteryOptimizations(context.packageName)) {
             return true
@@ -83,7 +82,7 @@ object Power {
     fun requestExemptionIntent(context: Context): Intent =
         Intent(
             Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
-            Uri.parse("package:${context.packageName}"),
+            "package:${context.packageName}".toUri(),
         ).addFlags(FLAG)
 
     fun statusText(context: Context): String = when {
@@ -249,7 +248,7 @@ object Power {
     fun appSettingsIntent(context: Context): Intent =
         Intent(
             Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-            Uri.parse("package:${context.packageName}"),
+            "package:${context.packageName}".toUri(),
         ).addFlags(FLAG)
 
     /** Совместимость: раньше здесь была одна универсальная попытка. */

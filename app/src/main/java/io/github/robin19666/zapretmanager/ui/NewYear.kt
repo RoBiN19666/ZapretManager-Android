@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
@@ -95,7 +95,7 @@ fun NewYearSnow(modifier: Modifier = Modifier) {
     // Собственное «время» вместо infinite transition: у transition есть шов в конце
     // цикла (снежинки прыгают), а здесь каждая летит непрерывно и сама
     // перезаходит сверху, выйдя за нижнюю кромку.
-    var seconds by remember { mutableStateOf(0f) }
+    var seconds by remember { mutableFloatStateOf(0f) }
     LaunchedEffect(Unit) {
         val started = withFrameMillis { it }
         while (true) {

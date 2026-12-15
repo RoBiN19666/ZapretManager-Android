@@ -40,6 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -93,6 +94,7 @@ fun StrategiesScreen(
     onOpenAutotune: () -> Unit = {},
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     var query by rememberSaveable { mutableStateOf("") }
     var customArgs by rememberSaveable(settings.customArgs) { mutableStateOf(settings.customArgs) }
     val testState by StrategyTester.state.collectAsState()
@@ -155,14 +157,14 @@ fun StrategiesScreen(
         if (testState.running) {
             StrategyTester.cancel()
         } else if (tuningActive) {
-            context.toast(context.getString(R.string.strat_finish_tuning))
+            context.toast(resources.getString(R.string.strat_finish_tuning))
         } else {
             val consent = VpnService.prepare(context)
             if (consent != null) {
                 runCatching {
                     context.startActivity(consent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 }
-                context.toast(context.getString(R.string.strat_vpn_retry))
+                context.toast(resources.getString(R.string.strat_vpn_retry))
             } else {
                 StrategyTester.start(context, strategies)
             }
@@ -230,9 +232,9 @@ fun StrategiesScreen(
                         if (best != null) {
                             context.toast(
                                 if (profile != null) {
-                                    context.getString(R.string.strat_best_saved_profile, best.title, profile)
+                                    resources.getString(R.string.strat_best_saved_profile, best.title, profile)
                                 } else {
-                                    context.getString(R.string.strat_best_selected, best.title, best.summary)
+                                    resources.getString(R.string.strat_best_selected, best.title, best.summary)
                                 },
                             )
                         }
@@ -295,9 +297,9 @@ fun StrategiesScreen(
                     val config = vm.applyPerDomainConfig()
                     context.toast(
                         if (config == null) {
-                            context.getString(R.string.strat_smart_failed)
+                            resources.getString(R.string.strat_smart_failed)
                         } else {
-                            context.getString(R.string.strat_smart_saved, config.size)
+                            resources.getString(R.string.strat_smart_saved, config.size)
                         },
                     )
                 }
@@ -384,7 +386,7 @@ fun StrategiesScreen(
                     IconButton(
                         onClick = {
                             StrategyTester.clear(context)
-                            context.toast(context.getString(R.string.strat_results_cleared))
+                            context.toast(resources.getString(R.string.strat_results_cleared))
                         },
                         enabled = !testState.running,
                     ) {
@@ -444,13 +446,13 @@ fun StrategiesScreen(
                     onClick = {
                         when (StrategyTester.applyResult(context, result)) {
                             StrategyApply.STRATEGY -> context.toast(
-                                context.getString(R.string.run_applied, result.title),
+                                resources.getString(R.string.run_applied, result.title),
                             )
                             StrategyApply.ARGS -> context.toast(
-                                context.getString(R.string.strat_result_args, result.title),
+                                resources.getString(R.string.strat_result_args, result.title),
                             )
                             StrategyApply.MISSING -> context.toast(
-                                context.getString(R.string.strat_result_missing, result.title),
+                                resources.getString(R.string.strat_result_missing, result.title),
                             )
                         }
                     },
@@ -594,9 +596,9 @@ fun StrategiesScreen(
                         showArgs = false
                         context.toast(
                             if (customArgs.isBlank()) {
-                                context.getString(R.string.strat_args_off)
+                                resources.getString(R.string.strat_args_off)
                             } else {
-                                context.getString(R.string.strat_args_applied)
+                                resources.getString(R.string.strat_args_applied)
                             },
                         )
                     }
@@ -631,9 +633,9 @@ fun StrategiesScreen(
                     )
                     context.toast(
                         if (profile != null) {
-                            context.getString(R.string.strat_remembered, profile.label)
+                            resources.getString(R.string.strat_remembered, profile.label)
                         } else {
-                            context.getString(R.string.strat_no_network)
+                            resources.getString(R.string.strat_no_network)
                         },
                     )
                 }
@@ -695,7 +697,7 @@ fun StrategiesScreen(
                                     .clickable {
                                         vm.selectStrategy(preset.id)
                                         showConfigs = false
-                                        context.toast(context.getString(R.string.strat_applied_preset, preset.name))
+                                        context.toast(resources.getString(R.string.strat_applied_preset, preset.name))
                                     }
                                     .padding(horizontal = 10.dp, vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -723,7 +725,7 @@ fun StrategiesScreen(
                                         vm.selectStrategy("general")
                                     }
                                     refreshPresets()
-                                    context.toast(context.getString(R.string.strat_deleted_preset, preset.name))
+                                    context.toast(resources.getString(R.string.strat_deleted_preset, preset.name))
                                 }) {
                                     Icon(
                                         Icons.Rounded.DeleteOutline,
@@ -747,7 +749,7 @@ fun StrategiesScreen(
                     ) {
                         Strategies.clearImported(context)
                         vm.refreshStrategies()
-                        context.toast(context.getString(R.string.strat_own_cleared))
+                        context.toast(resources.getString(R.string.strat_own_cleared))
                     }
                 }
                 Spacer(Modifier.height(6.dp))
@@ -797,9 +799,9 @@ fun StrategiesScreen(
                             vm.refreshStrategies()
                             importText = ""
                             showImport = false
-                            context.toast(context.getString(R.string.strat_import_added, count))
+                            context.toast(resources.getString(R.string.strat_import_added, count))
                         }
-                        .onFailure { context.toast(it.message ?: context.getString(R.string.strat_import_failed)) }
+                        .onFailure { context.toast(it.message ?: resources.getString(R.string.strat_import_failed)) }
                 }
                 Spacer(Modifier.height(6.dp))
                 GhostButton(stringResource(R.string.strat_cancel), modifier = Modifier.fillMaxWidth()) { showImport = false }
@@ -847,11 +849,11 @@ fun StrategiesScreen(
                 PrimaryButton(stringResource(R.string.strat_save), modifier = Modifier.fillMaxWidth()) {
                     val saved = CustomPresets.save(context, presetName, customArgs.trim())
                     if (saved == null) {
-                        context.toast(context.getString(R.string.strat_save_empty))
+                        context.toast(resources.getString(R.string.strat_save_empty))
                     } else {
                         refreshPresets()
                         showSavePreset = false
-                        context.toast(context.getString(R.string.strat_saved, saved.name))
+                        context.toast(resources.getString(R.string.strat_saved, saved.name))
                     }
                 }
                 Spacer(Modifier.height(6.dp))

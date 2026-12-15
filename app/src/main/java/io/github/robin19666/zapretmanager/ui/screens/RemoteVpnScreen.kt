@@ -55,6 +55,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -86,6 +87,9 @@ import io.github.robin19666.zapretmanager.ui.ZmViewModel
 import io.github.robin19666.zapretmanager.ui.copyToClipboard
 import io.github.robin19666.zapretmanager.ui.theme.ZmColors
 import io.github.robin19666.zapretmanager.ui.toast
+import java.io.ByteArrayOutputStream
+import java.io.IOException
+import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.InetSocketAddress
 import java.net.Proxy
@@ -105,54 +109,97 @@ private data class FetchedSubscription(
 
 private data class ImportFailure(val message: String)
 
+private const val MAX_SUBSCRIPTION_BYTES = 4 * 1024 * 1024
+private const val MAX_SUBSCRIPTION_REDIRECTS = 5
+
+private fun readLimited(input: InputStream, maxBytes: Int): String {
+    val output = ByteArrayOutputStream()
+    val buffer = ByteArray(32 * 1024)
+    var total = 0
+    while (true) {
+        val read = input.read(buffer)
+        if (read < 0) break
+        total += read
+        if (total > maxBytes) throw IOException("Ответ подписки больше ${maxBytes / 1024 / 1024} МБ")
+        output.write(buffer, 0, read)
+    }
+    return output.toString(Charsets.UTF_8.name())
+}
+
+private fun sanitizeSubscriptionError(message: String, url: String): String =
+    message
+        .replace(url, "<subscription>")
+        .replace(Regex("https?://\\S+"), "<url>")
+        .take(300)
+
 private fun fetchSubscription(url: String, proxyPort: Int?): Any {
-    return try {
-        val connection = (
-            if (proxyPort != null) {
-                URL(url).openConnection(
-                    Proxy(Proxy.Type.SOCKS, InetSocketAddress("127.0.0.1", proxyPort)),
-                )
-            } else {
-                URL(url).openConnection()
-            }
-            ) as HttpURLConnection
-        connection.apply {
-            connectTimeout = 8_000
-            readTimeout = 12_000
-            instanceFollowRedirects = true
-            setRequestProperty("User-Agent", "ZapretManager-Android")
+    var current = url.trim()
+    var redirects = 0
+    while (true) {
+        val parsed = runCatching { URL(current) }.getOrNull()
+            ?: return ImportFailure("Некорректная ссылка подписки")
+        if (!parsed.protocol.equals("https", ignoreCase = true)) {
+            return ImportFailure("Разрешены только HTTPS-ссылки подписки")
         }
+        var connection: HttpURLConnection? = null
         try {
+            connection = (
+                if (proxyPort != null) {
+                    parsed.openConnection(
+                        Proxy(Proxy.Type.SOCKS, InetSocketAddress("127.0.0.1", proxyPort)),
+                    )
+                } else {
+                    parsed.openConnection()
+                }
+                ) as? HttpURLConnection
+                ?: return ImportFailure("Ссылка подписки должна быть HTTP(S)")
+            connection.connectTimeout = 8_000
+            connection.readTimeout = 12_000
+            connection.instanceFollowRedirects = false
+            connection.setRequestProperty("User-Agent", "ZapretManager-Android")
+
             val code = connection.responseCode
             val contentType = connection.contentType.orEmpty()
-            if (code !in 200..299) {
-                val error = connection.errorStream?.bufferedReader()
-                    ?.use { it.readText() }?.take(300).orEmpty()
-                val route = if (proxyPort != null) " через SOCKS $proxyPort" else ""
-                ImportFailure(
-                    "HTTP $code$route" +
-                        if (error.isNotBlank()) "\n${error.take(250)}" else "",
-                )
-            } else {
-                val text = connection.inputStream.bufferedReader().use { it.readText() }
-                FetchedSubscription(
-                    text = text,
-                    title = RemoteVpnSubscriptionHeaders.title(connection.getHeaderField("profile-title")),
-                    traffic = RemoteVpnSubscriptionHeaders.traffic(
-                        connection.getHeaderField("subscription-userinfo"),
-                    ),
-                    httpCode = code,
-                    contentType = contentType,
-                )
+            if (code in 300..399) {
+                val location = connection.getHeaderField("Location")
+                    ?: return ImportFailure("Редирект подписки без Location")
+                if (redirects >= MAX_SUBSCRIPTION_REDIRECTS) {
+                    return ImportFailure("Слишком много редиректов подписки")
+                }
+                val next = runCatching { URL(parsed, location) }.getOrNull()
+                    ?: return ImportFailure("Некорректный редирект подписки")
+                if (!next.protocol.equals("https", ignoreCase = true)) {
+                    return ImportFailure("Подписка перенаправляет на не-HTTPS")
+                }
+                redirects++
+                current = next.toString()
+                continue
             }
+            if (code !in 200..299) {
+                val route = if (proxyPort != null) " через SOCKS $proxyPort" else ""
+                return ImportFailure("HTTP $code$route")
+            }
+            if (connection.contentLengthLong > MAX_SUBSCRIPTION_BYTES) {
+                return ImportFailure("Ответ подписки слишком большой")
+            }
+            val text = connection.inputStream.use { readLimited(it, MAX_SUBSCRIPTION_BYTES) }
+            return FetchedSubscription(
+                text = text,
+                title = RemoteVpnSubscriptionHeaders.title(connection.getHeaderField("profile-title")),
+                traffic = RemoteVpnSubscriptionHeaders.traffic(
+                    connection.getHeaderField("subscription-userinfo"),
+                ),
+                httpCode = code,
+                contentType = contentType,
+            )
+        } catch (it: Exception) {
+            val route = if (proxyPort != null) " (SOCKS $proxyPort)" else ""
+            return ImportFailure(
+                "${it.javaClass.simpleName}: ${sanitizeSubscriptionError(it.message.orEmpty(), current)}$route",
+            )
         } finally {
-            connection.disconnect()
+            connection?.disconnect()
         }
-    } catch (it: Exception) {
-        ImportFailure(
-            "${it.javaClass.simpleName}: ${it.message.orEmpty()}" +
-                if (proxyPort != null) " (SOCKS $proxyPort)" else "",
-        )
     }
 }
 
@@ -164,6 +211,7 @@ private fun fetchSubscription(url: String, proxyPort: Int?): Any {
 @Composable
 fun RemoteVpnScreen(vm: ZmViewModel, onBack: () -> Unit) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val settings by vm.settings.collectAsState()
     val scope = rememberCoroutineScope()
     val profiles = remember(settings.remoteVpnProfiles) {
@@ -206,16 +254,16 @@ fun RemoteVpnScreen(vm: ZmViewModel, onBack: () -> Unit) {
         if (text.isEmpty()) return
         val parsed = RemoteVpnProfile.parseLinks(text)
         if (parsed.isEmpty()) {
-            context.toast(context.getString(R.string.vpn_bad_link))
+            context.toast(resources.getString(R.string.vpn_bad_link))
             return
         }
         val added = vm.addRemoteProfiles(parsed)
         if (added == 1) {
-            context.toast(context.getString(R.string.vpn_profile_added, parsed.first().name))
+            context.toast(resources.getString(R.string.vpn_profile_added, parsed.first().name))
         } else if (added > 1) {
-            context.toast(context.getString(R.string.vpn_multiple_added, added))
+            context.toast(resources.getString(R.string.vpn_multiple_added, added))
         } else {
-            context.toast(context.getString(R.string.vpn_duplicate))
+            context.toast(resources.getString(R.string.vpn_duplicate))
         }
         link = ""
     }
@@ -284,7 +332,7 @@ fun RemoteVpnScreen(vm: ZmViewModel, onBack: () -> Unit) {
                 expireAt = fetched?.traffic?.expireAt ?: 0L,
             )
             subscription = ""
-            context.toast(context.getString(R.string.vpn_subscription_added, parsed.size))
+            context.toast(resources.getString(R.string.vpn_subscription_added, parsed.size))
         }
     }
 
@@ -810,7 +858,7 @@ fun RemoteVpnScreen(vm: ZmViewModel, onBack: () -> Unit) {
                         scanLauncher.launch(
                             ScanOptions()
                                 .setDesiredBarcodeFormats(ScanOptions.QR_CODE)
-                                .setPrompt(context.getString(R.string.vpn_qr_prompt))
+                                .setPrompt(resources.getString(R.string.vpn_qr_prompt))
                                 .setBeepEnabled(false)
                                 .setOrientationLocked(false),
                         )
@@ -937,7 +985,7 @@ fun RemoteVpnScreen(vm: ZmViewModel, onBack: () -> Unit) {
                             importError = "В тексте не найдено профилей.\nСеть: ${networkType(context)}"
                         } else {
                             val added = vm.addRemoteProfiles(parsed)
-                            context.toast(context.getString(R.string.vpn_subscription_added, added))
+                            context.toast(resources.getString(R.string.vpn_subscription_added, added))
                             textImport = false
                         }
                     },

@@ -6,6 +6,7 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.PowerManager
+import android.os.storage.StorageManager
 import android.provider.Settings as AndroidSettings
 import io.github.robin19666.zapretmanager.BuildConfig
 import io.github.robin19666.zapretmanager.byedpi.ByeDpiVpnService
@@ -462,7 +463,9 @@ object Diagnostics {
             fixLabel = if (updateAvailable) "Открыть" else "",
         )
 
-        val freeBytes = context.filesDir.usableSpace
+        val storage = context.getSystemService(StorageManager::class.java)
+        val freeBytes = runCatching { storage?.getAllocatableBytes(StorageManager.UUID_DEFAULT) }
+            .getOrNull() ?: context.filesDir.usableSpace
         result += DiagnosticCheck(
             id = "storage",
             group = "Обновления",
@@ -478,9 +481,9 @@ object Diagnostics {
 
         val vpnActive = runCatching {
             val cm = context.getSystemService(ConnectivityManager::class.java)
-            cm?.allNetworks?.any { network ->
-                cm.getNetworkCapabilities(network)?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true
-            } ?: false
+            val active = cm?.activeNetwork
+            active != null &&
+                cm.getNetworkCapabilities(active)?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true
         }.getOrDefault(false)
         result += DiagnosticCheck(
             id = "vpn_active",

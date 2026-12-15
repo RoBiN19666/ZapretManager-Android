@@ -275,10 +275,14 @@ class ByeDpiVpnService : VpnService() {
                 } else {
                     remoteStarted = RemoteVpn.startFromSettings(this, settings)
                 }
-            }
-            if (settings.remoteVpnEnabled && !remoteStarted) {
-                LogBus.w("VPN", "Remote VPN не запустился — работаю только через byedpi")
-                LogBus.e("VPN", RemoteVpn.diagnostics(this, settings).take(1_500))
+                if (!remoteStarted) {
+                    // Не откатываемся молча на byedpi: пользователь включил VPN и
+                    // ожидает, что трафик не пойдёт напрямую. Лучше честно не
+                    // поднять туннель, чем показать «работает» без VPN.
+                    LogBus.e("VPN", RemoteVpn.diagnostics(this, settings).take(1_500))
+                    fail("Свой VPN не запустился. Туннель не поднят, чтобы трафик не пошёл мимо VPN.")
+                    return
+                }
             }
             val tunnelPort = when {
                 smartStarted -> SmartProxy.PORT
@@ -338,11 +342,16 @@ class ByeDpiVpnService : VpnService() {
     }
 
     private fun establishTunnel(settings: io.github.robin19666.zapretmanager.core.AppSettings): ParcelFileDescriptor? {
+        val remoteFull = settings.remoteVpnEnabled && settings.remoteVpnAllTraffic
+        val allowIpv6 = settings.vpnIpv6 || remoteFull
         val builder = Builder()
             .setSession(getString(R.string.app_name))
             .addAddress("10.10.10.10", 32)
             .addRoute("0.0.0.0", 0)
-        if (settings.vpnIpv6) {
+        // В full-VPN IPv6 нельзя оставлять без маршрута: иначе при сети с IPv6
+        // трафик может уйти мимо туннеля. Пусть он лучше идёт в туннель и
+        // упадёт там, если сервер IPv6 не поддерживает.
+        if (allowIpv6) {
             runCatching {
                 builder.addAddress("fd00::1", 128)
                 builder.addRoute("::", 0)
@@ -375,6 +384,13 @@ class ByeDpiVpnService : VpnService() {
                 }
             }
         }
+        // Настоящий «весь трафик через VPN» не должен пропускать мимо себя
+        // даже то, для чего нет маршрута (например, IPv6 при выключенной
+        // опции). Блокировка допустима только когда в VPN идут все приложения:
+        // при раздельном туннелировании остальные приложения должны сохранить сеть.
+        if (remoteFull && settings.splitMode == SplitMode.ALL) {
+            runCatching { builder.setBlocking(true) }
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             builder.setMetered(false)
         }
@@ -384,16 +400,26 @@ class ByeDpiVpnService : VpnService() {
 
     private fun awaitSocks(): Boolean {
         val deadline = System.currentTimeMillis() + SOCKS_READY_TIMEOUT_MS
+        var badListener = false
         while (System.currentTimeMillis() < deadline) {
             if (stopping) return false
             if (!Native.isByedpiRunning()) return false
             try {
                 Socket().use { socket ->
                     socket.connect(InetSocketAddress(SOCKS_HOST, SOCKS_PORT), 250)
-                    return true
+                    if (!Native.isByedpiListeningOnLoopback(SOCKS_PORT)) {
+                        badListener = true
+                    } else {
+                        return true
+                    }
                 }
             } catch (_: Exception) {
                 Thread.sleep(120)
+            }
+            if (badListener) {
+                throw IllegalStateException(
+                    "Порт $SOCKS_PORT занят или byedpi слушает не только localhost",
+                )
             }
         }
         return false

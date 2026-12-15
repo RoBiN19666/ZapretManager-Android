@@ -23,6 +23,13 @@ target_include_directories(zapretnative PRIVATE ${BYEDPI_DIR})
 target_compile_options(zapretnative PRIVATE
     -std=c99 -O2 -Wall -Wno-unused -Wextra -Wno-unused-parameter)
 
+# byedpi — сторонний код без наших правок. Его предупреждения относятся к
+# форматам LOG-сообщений и атрибуту, которого нет в bionic clang. Гасим их
+# только для файлов сабмодуля, чтобы предупреждения zm_jni.c/zm_tg_jni.c
+# оставались видимыми и проверялись.
+set_source_files_properties(${BYEDPI_SRC} PROPERTIES COMPILE_OPTIONS
+    "-Wno-format;-Wno-sign-compare;-Wno-unknown-attributes")
+
 # ANDROID_APP включает в byedpi ветки для Android (нет daemon(), другой путь сокетов).
 target_compile_definitions(zapretnative PRIVATE ANDROID_APP)
 

@@ -89,12 +89,14 @@ object SingBoxConfig {
         val route = JSONObject()
             .put("final", if (settings.remoteVpnAllTraffic) "proxy" else "byedpi")
         val rules = JSONArray()
-        // DNS всегда через byedpi: часть VPN-серверов не умеет UDP, и тогда
-        // «весь трафик через VPN» оставлял устройство без DNS.
+        // В режиме «весь трафик через VPN» DNS тоже обязан идти через VPN, иначе
+        // имена доменов утекают провайдеру мимо туннеля. В split/AUTO DNS остаётся
+        // на byedpi: там большая часть трафика и так идёт напрямую.
+        val dnsOutbound = if (settings.remoteVpnAllTraffic) "proxy" else BYEDPI_TAG
         rules.put(
             JSONObject()
                 .put("port", 53)
-                .put("outbound", "byedpi"),
+                .put("outbound", dnsOutbound),
         )
         // hev отдаёт в SOCKS уже IP, поэтому domain_suffix без sniff не
         // срабатывает: весь трафик уходил в final=byedpi. Sniff вытаскивает
@@ -385,9 +387,10 @@ object SingBoxConfig {
             if (RemoteVpnProfile.transportType(profile) == "grpc") listOf("h2") else emptyList()
         }
         if (alpn.isNotEmpty()) tls.put("alpn", JSONArray(alpn))
-        // Глобальный переключатель приложения или явный allowInsecure=1 в ссылке
-        // (стандартное поведение клиентов; иначе самоподписанный сервер не поднять).
-        if (settings.remoteVpnAllowInsecure || profile.allowInsecure) {
+        // Проверку сертификата отключает только явный глобальный переключатель.
+        // allowInsecure=1 из импортированной ссылки/подписки игнорируется: иначе
+        // недоверенная подписка могла бы молча включить MITM-режим.
+        if (settings.remoteVpnAllowInsecure) {
             tls.put("insecure", true)
         }
         if (profile.reality) {

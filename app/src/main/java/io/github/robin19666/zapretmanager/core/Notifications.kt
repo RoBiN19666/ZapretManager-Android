@@ -38,7 +38,6 @@ object Notifications {
     }
 
     fun createChannels(context: Context) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
         manager.createNotificationChannel(
             NotificationChannel(CH_TUNNEL, context.getString(R.string.channel_tunnel), NotificationManager.IMPORTANCE_LOW)

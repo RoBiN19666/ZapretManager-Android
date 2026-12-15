@@ -9,7 +9,9 @@
 
 #include <jni.h>
 #include <android/log.h>
+#include <arpa/inet.h>
 #include <dlfcn.h>
+#include <netinet/in.h>
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -172,6 +174,40 @@ Java_io_github_robin19666_zapretmanager_byedpi_Native_byedpiRunning(JNIEnv *env,
     jboolean running = byedpi_running ? JNI_TRUE : JNI_FALSE;
     pthread_mutex_unlock(&state_lock);
     return running;
+}
+
+/*
+ * Проверяет, что byedpi действительно слушает loopback на заданном порту.
+ * Одной TCP-пробы недостаточно: порт 1080 может занять другое локальное
+ * приложение, а byedpi по умолчанию умеет слушать 0.0.0.0.
+ */
+JNIEXPORT jboolean JNICALL
+Java_io_github_robin19666_zapretmanager_byedpi_Native_byedpiListenLoopback(
+        JNIEnv *env, jclass clazz, jint port) {
+    (void) env;
+    (void) clazz;
+    if (port <= 0 || port > 65535) return JNI_FALSE;
+
+    pthread_mutex_lock(&state_lock);
+    int running = byedpi_running;
+    int fd = __atomic_load_n(&server_fd, __ATOMIC_ACQUIRE);
+    pthread_mutex_unlock(&state_lock);
+    if (!running || fd < 0) return JNI_FALSE;
+
+    struct sockaddr_storage addr;
+    socklen_t len = sizeof(addr);
+    if (getsockname(fd, (struct sockaddr *) &addr, &len) != 0) return JNI_FALSE;
+    if (addr.ss_family == AF_INET) {
+        struct sockaddr_in *in = (struct sockaddr_in *) &addr;
+        return ntohs(in->sin_port) == (uint16_t) port &&
+               ntohl(in->sin_addr.s_addr) == INADDR_LOOPBACK;
+    }
+    if (addr.ss_family == AF_INET6) {
+        struct sockaddr_in6 *in6 = (struct sockaddr_in6 *) &addr;
+        return ntohs(in6->sin6_port) == (uint16_t) port &&
+               IN6_IS_ADDR_LOOPBACK(&in6->sin6_addr);
+    }
+    return JNI_FALSE;
 }
 
 JNIEXPORT jboolean JNICALL

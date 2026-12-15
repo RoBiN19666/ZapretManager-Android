@@ -1,6 +1,7 @@
 package io.github.robin19666.zapretmanager.core
 
 import android.content.Context
+import androidx.core.content.edit
 import io.github.robin19666.zapretmanager.BuildConfig
 import io.github.robin19666.zapretmanager.byedpi.Strategies
 import io.github.robin19666.zapretmanager.tgproxy.TgNative
@@ -78,7 +79,7 @@ object UpdateManager {
     fun lastCheckAt(context: Context): Long = autoCheckPrefs(context).getLong(KEY_LAST_CHECK, 0L)
 
     private fun markChecked(context: Context) {
-        autoCheckPrefs(context).edit().putLong(KEY_LAST_CHECK, System.currentTimeMillis()).apply()
+        autoCheckPrefs(context).edit { putLong(KEY_LAST_CHECK, System.currentTimeMillis()) }
     }
 
     /**
