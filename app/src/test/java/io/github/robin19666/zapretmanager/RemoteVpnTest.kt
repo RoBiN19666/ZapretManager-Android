@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import io.github.robin19666.zapretmanager.core.AppSettings
 import io.github.robin19666.zapretmanager.remote.RemoteVpnPing
+import io.github.robin19666.zapretmanager.remote.RemoteVpnPingStore
 import io.github.robin19666.zapretmanager.remote.RemoteVpnProfile
 import io.github.robin19666.zapretmanager.remote.RemoteVpnStore
 import io.github.robin19666.zapretmanager.remote.SingBoxConfig
@@ -896,5 +897,94 @@ class RemoteVpnTest {
             sni = "nh2.example.com",
         )
         assertEquals(null, RemoteVpnPing.tcp(hy2))
+    }
+
+    @Test
+    fun balancePutsPingedProfilesFirstAndUsesSameTestAddress() {
+        val dead = RemoteVpnProfile(
+            id = "dead",
+            name = "Dead",
+            protocol = "vless",
+            server = "dead.example.com",
+            port = 443,
+            uuid = "123e4567-e89b-12d3-a456-426614174000",
+            tls = true,
+            sni = "dead.example.com",
+        )
+        val unknown = RemoteVpnProfile(
+            id = "unknown",
+            name = "Unknown",
+            protocol = "vless",
+            server = "unknown.example.com",
+            port = 443,
+            uuid = "123e4567-e89b-12d3-a456-426614174000",
+            tls = true,
+            sni = "unknown.example.com",
+        )
+        val healthy = RemoteVpnProfile(
+            id = "healthy",
+            name = "Healthy",
+            protocol = "vless",
+            server = "healthy.example.com",
+            port = 443,
+            uuid = "123e4567-e89b-12d3-a456-426614174000",
+            tls = true,
+            sni = "healthy.example.com",
+        )
+        val settings = AppSettings(
+            remoteVpnEnabled = true,
+            remoteVpnActiveId = "dead",
+            remoteVpnAuto = false,
+            remoteVpnBalance = true,
+            remoteVpnPings = RemoteVpnPingStore.encode(
+                mapOf("healthy" to 25L, "dead" to -1L),
+            ),
+        )
+        val root = JSONObject(SingBoxConfig.build(context, settings, listOf(dead, unknown, healthy))!!)
+        val proxy = (0 until root.getJSONArray("outbounds").length())
+            .map { root.getJSONArray("outbounds").getJSONObject(it) }
+            .first { it.optString("tag") == "proxy" }
+        assertEquals("urltest", proxy.getString("type"))
+        assertEquals(SingBoxConfig.HEALTH_TEST_URL, proxy.getString("url"))
+        val tags = (0 until proxy.getJSONArray("outbounds").length())
+            .map { proxy.getJSONArray("outbounds").getString(it) }
+        assertEquals(listOf("remote-healthy", "remote-unknown", "remote-dead"), tags)
+    }
+
+    @Test
+    fun balanceWithoutPingResultsKeepsActiveProfileFirst() {
+        val first = RemoteVpnProfile(
+            id = "first",
+            name = "First",
+            protocol = "vless",
+            server = "first.example.com",
+            port = 443,
+            uuid = "123e4567-e89b-12d3-a456-426614174000",
+            tls = true,
+            sni = "first.example.com",
+        )
+        val active = RemoteVpnProfile(
+            id = "active",
+            name = "Active",
+            protocol = "vless",
+            server = "active.example.com",
+            port = 443,
+            uuid = "123e4567-e89b-12d3-a456-426614174000",
+            tls = true,
+            sni = "active.example.com",
+        )
+        val settings = AppSettings(
+            remoteVpnEnabled = true,
+            remoteVpnActiveId = "active",
+            remoteVpnAuto = false,
+            remoteVpnBalance = true,
+        )
+        val root = JSONObject(SingBoxConfig.build(context, settings, listOf(first, active))!!)
+        val proxy = (0 until root.getJSONArray("outbounds").length())
+            .map { root.getJSONArray("outbounds").getJSONObject(it) }
+            .first { it.optString("tag") == "proxy" }
+        val tags = (0 until proxy.getJSONArray("outbounds").length())
+            .map { proxy.getJSONArray("outbounds").getString(it) }
+        assertEquals(listOf("remote-active", "remote-first"), tags)
     }
 }

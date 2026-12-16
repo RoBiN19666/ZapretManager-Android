@@ -4,16 +4,17 @@ import android.content.Context
 import io.github.robin19666.zapretmanager.core.AppSettings
 import io.github.robin19666.zapretmanager.core.LogBus
 import io.github.robin19666.zapretmanager.core.Ports
-import java.io.DataInputStream
-import java.io.DataOutputStream
 import java.io.File
 import java.net.Inet4Address
 import java.net.InetAddress
 import java.net.InetSocketAddress
+import java.net.Proxy
 import java.net.Socket
+import java.net.URL
 import java.util.UUID
 import java.util.concurrent.Semaphore
 import java.util.concurrent.TimeUnit
+import javax.net.ssl.HttpsURLConnection
 
 /**
  * Пинг профиля.
@@ -21,12 +22,11 @@ import java.util.concurrent.TimeUnit
  * Для TCP-транспортов это проверка доступности server:port, как раньше.
  * Hysteria2 и QUIC работают поверх UDP, поэтому TCP-проба к ним неприменима.
  * Для них поднимается временный sing-box с этим outbound'ом и замеряется
- * реальное соединение через него до 1.1.1.1:443 — проверяются и сервер, и
- * авторизация, и выход в сеть через профиль.
+ * реальный HTTPS-запрос через него к тому же адресу, что проверяет
+ * балансировка, — проверяются и сервер, и авторизация, и выход в сеть.
  */
 object RemoteVpnPing {
     private const val BINARY = "libsingbox.so"
-    private const val TUNNEL_TARGET_PORT = 443
     private const val PROCESS_START_TIMEOUT_MS = 8_000L
     private const val REQUEST_TIMEOUT_MS = 5_000
     private const val MAX_PARALLEL_PROCESSES = 2
@@ -139,28 +139,24 @@ object RemoteVpnPing {
     }.getOrNull()
 
     /**
-     * Замер от отправки SOCKS-CONNECT до подтверждения от sing-box. Локальный
-     * handshake с sing-box в задержку не входит.
+     * Замер HTTPS-запроса через локальный SOCKS временного sing-box. Проверка
+     * совпадает с HEALTH_TEST_URL у балансировки, а не только с TCP-коннектом.
      */
     private fun probeThroughSocks(port: Int): Long? = runCatching {
-        Socket().use { socket ->
-            socket.tcpNoDelay = true
-            socket.connect(InetSocketAddress("127.0.0.1", port), 2_000)
-            socket.soTimeout = REQUEST_TIMEOUT_MS
-            val input = DataInputStream(socket.getInputStream())
-            val output = DataOutputStream(socket.getOutputStream())
-
-            output.write(byteArrayOf(5, 1, 0))
-            output.flush()
-            if (input.readUnsignedByte() != 5 || input.readUnsignedByte() != 0) return null
-
+        val connection = URL(SingBoxConfig.HEALTH_TEST_URL).openConnection(
+            Proxy(Proxy.Type.SOCKS, InetSocketAddress("127.0.0.1", port)),
+        ) as HttpsURLConnection
+        try {
+            connection.connectTimeout = REQUEST_TIMEOUT_MS
+            connection.readTimeout = REQUEST_TIMEOUT_MS
+            connection.instanceFollowRedirects = false
+            connection.requestMethod = "HEAD"
+            connection.setRequestProperty("User-Agent", "ZapretManager-Android")
             val started = System.nanoTime()
-            output.write(byteArrayOf(5, 1, 0, 1, 1, 1, 1, 1))
-            output.writeShort(TUNNEL_TARGET_PORT)
-            output.flush()
-            if (input.readUnsignedByte() != 5) return null
-            if (input.readUnsignedByte() != 0) return null
+            connection.responseCode
             (System.nanoTime() - started) / 1_000_000
+        } finally {
+            connection.disconnect()
         }
     }.getOrNull()
 }

@@ -284,24 +284,39 @@ fun RemoteVpnScreen(vm: ZmViewModel, onBack: () -> Unit) {
         busy = true
         scope.launch {
             val result = withContext(Dispatchers.IO) {
-                val ports = LinkedHashSet<Int?>()
-                ports += null
-                if (Ports.isListening(1080)) ports += 1080
-                // Рабочий порт sing-box выбирается динамически; 2080 — только
-                // значение по умолчанию и почти никогда не слушается.
-                val singboxPort = RemoteVpn.currentPort(context)
-                if (Ports.isListening(singboxPort)) ports += singboxPort
                 val failures = ArrayList<String>()
-                for (port in ports) {
-                    val attempt = fetchSubscription(url, port)
-                    if (attempt is FetchedSubscription) return@withContext attempt
-                    val message = (attempt as ImportFailure).message
+                val tried = LinkedHashSet<Int?>()
+
+                fun attempt(port: Int?): FetchedSubscription? {
+                    if (!tried.add(port)) return null
+                    val attemptResult = fetchSubscription(url, port)
+                    if (attemptResult is FetchedSubscription) return attemptResult
+                    val message = (attemptResult as ImportFailure).message
                     failures += message
                     LogBus.w(
                         "VPN",
                         "подписка${if (port != null) " через $port" else " напрямую"}: " +
                             message,
                     )
+                    return null
+                }
+
+                // Собственный UID исключён из VPN, поэтому прямой запрос идёт
+                // мимо туннеля. Если VPN включён, сначала пробуем его рабочий
+                // порт: домен подписки часто недоступен на физической сети.
+                val singboxPort = RemoteVpn.currentPort(context)
+                if (Ports.isListening(singboxPort)) {
+                    attempt(singboxPort)?.let { return@withContext it }
+                }
+                if (Ports.isListening(1080)) {
+                    attempt(1080)?.let { return@withContext it }
+                }
+                attempt(null)?.let { return@withContext it }
+
+                // VPN мог перезапуститься, пока шли предыдущие попытки.
+                val retryPort = RemoteVpn.currentPort(context)
+                if (Ports.isListening(retryPort)) {
+                    attempt(retryPort)?.let { return@withContext it }
                 }
                 ImportFailure(
                     failures.distinct().joinToString("\n").ifBlank { "нет попыток" },

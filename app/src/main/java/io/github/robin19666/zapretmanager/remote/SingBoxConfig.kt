@@ -23,6 +23,14 @@ object SingBoxConfig {
     const val BYEDPI_PORT = 1080
     private const val BYEDPI_TAG = "byedpi"
     private const val DEFAULT_TEST_URL = "https://www.gstatic.com/generate_204"
+    /**
+     * Адрес проверки для балансировки и пинга Hysteria2/QUIC.
+     *
+     * Это IP-адрес, поэтому проверка не зависит от DNS и совпадает с тем,
+     * что показывает кнопка пинга. Обычный gstatic для части серверов может
+     * быть недоступен, и тогда urltest выбирал первый попавшийся профиль.
+     */
+    internal const val HEALTH_TEST_URL = "https://1.1.1.1/cdn-cgi/trace"
 
     /**
      * Тег DNS-сервера для разрешения адресов самих VPN-серверов.
@@ -53,7 +61,15 @@ object SingBoxConfig {
     ): String? {
         val supported = profiles.filter { it.supportedBySingBox }
         if (supported.isEmpty()) return null
-        val usable = activeFirst(supported, settings.remoteVpnActiveId)
+        val usable = if (settings.remoteVpnBalance) {
+            balanceFirst(
+                supported,
+                settings.remoteVpnActiveId,
+                RemoteVpnPingStore.decode(settings.remoteVpnPings),
+            )
+        } else {
+            activeFirst(supported, settings.remoteVpnActiveId)
+        }
         val groups = if (settings.remoteVpnAuto && !settings.remoteVpnAllTraffic) {
             routeGroups(context, settings)
         } else {
@@ -72,7 +88,7 @@ object SingBoxConfig {
                 .put("type", "urltest")
                 .put("tag", "proxy")
                 .put("outbounds", JSONArray(remoteTags))
-                .put("url", DEFAULT_TEST_URL)
+                .put("url", HEALTH_TEST_URL)
                 .put("interval", "3m")
                 .put("tolerance", 50)
         } else {
@@ -176,7 +192,15 @@ object SingBoxConfig {
     ): String? {
         val supported = profiles.filter { it.supportedBySingBox }
         if (supported.isEmpty()) return null
-        val usable = activeFirst(supported, settings.remoteVpnActiveId)
+        val usable = if (settings.remoteVpnBalance) {
+            balanceFirst(
+                supported,
+                settings.remoteVpnActiveId,
+                RemoteVpnPingStore.decode(settings.remoteVpnPings),
+            )
+        } else {
+            activeFirst(supported, settings.remoteVpnActiveId)
+        }
         val outbounds = JSONArray()
         // В per-connection режиме byedpi уже слушает 1080: он нужен DNS-серверу
         // как detour, иначе bootstrap-запрос уйдёт в route.final и зациклится.
@@ -192,7 +216,7 @@ object SingBoxConfig {
                 .put("type", "urltest")
                 .put("tag", "proxy")
                 .put("outbounds", JSONArray(remoteTags))
-                .put("url", DEFAULT_TEST_URL)
+                .put("url", HEALTH_TEST_URL)
                 .put("interval", "3m")
                 .put("tolerance", 50)
         } else {
@@ -335,8 +359,8 @@ object SingBoxConfig {
      * urltest до завершения первых проверок выбирает первый outbound из списка
      * (истории задержек ещё нет). Если первым окажется мёртвый сервер из
      * подписки, стартовая TCP-проверка VPN падает, хотя активный профиль
-     * доступен. Поэтому активный профиль всегда идёт первым, а urltest уже
-     * дальше сам переключается на самый быстрый.
+     * доступен. Поэтому при отсутствии результатов пинга активный профиль
+     * идёт первым, а urltest уже дальше сам переключается на самый быстрый.
      */
     private fun activeFirst(
         profiles: List<RemoteVpnProfile>,
@@ -350,6 +374,33 @@ object SingBoxConfig {
             profiles.forEachIndexed { i, profile ->
                 if (i != index) add(profile)
             }
+        }
+    }
+
+    /**
+     * Порядок профилей для urltest.
+     *
+     * Сначала идут профили, которые прошли пинг (от быстрого к медленному),
+     * затем ещё не проверенные (активный — первым), затем те, что пинг
+     * провалили. Если известных успешных нет, порядок остаётся прежним:
+     * активный первым. Так urltest до первых проверок не выбирает заведомо
+     * нерабочий профиль, а пинг и балансировка используют один критерий.
+     */
+    private fun balanceFirst(
+        profiles: List<RemoteVpnProfile>,
+        activeId: String,
+        pings: Map<String, Long>,
+    ): List<RemoteVpnProfile> {
+        val healthy = profiles
+            .filter { (pings[it.id] ?: -1L) >= 0L }
+            .sortedBy { pings[it.id] ?: Long.MAX_VALUE }
+        val unknown = profiles.filter { pings[it.id] == null }
+        val failed = profiles.filter { (pings[it.id] ?: 0L) < 0L }
+        if (healthy.isEmpty() && unknown.isEmpty()) return activeFirst(profiles, activeId)
+        return buildList {
+            addAll(healthy)
+            addAll(activeFirst(unknown, activeId))
+            addAll(activeFirst(failed, activeId))
         }
     }
 
