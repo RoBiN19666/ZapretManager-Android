@@ -359,8 +359,8 @@ object SingBoxConfig {
      * urltest до завершения первых проверок выбирает первый outbound из списка
      * (истории задержек ещё нет). Если первым окажется мёртвый сервер из
      * подписки, стартовая TCP-проверка VPN падает, хотя активный профиль
-     * доступен. Поэтому при отсутствии результатов пинга активный профиль
-     * идёт первым, а urltest уже дальше сам переключается на самый быстрый.
+     * доступен. Поэтому активный профиль идёт первым, а urltest уже дальше
+     * сам переключается на самый быстрый.
      */
     private fun activeFirst(
         profiles: List<RemoteVpnProfile>,
@@ -380,27 +380,28 @@ object SingBoxConfig {
     /**
      * Порядок профилей для urltest.
      *
-     * Сначала идут профили, которые прошли пинг (от быстрого к медленному),
-     * затем ещё не проверенные (активный — первым), затем те, что пинг
-     * провалили. Если известных успешных нет, порядок остаётся прежним:
-     * активный первым. Так urltest до первых проверок не выбирает заведомо
-     * нерабочий профиль, а пинг и балансировка используют один критерий.
+     * Активный профиль всегда первый: это явный выбор пользователя, и именно
+     * он проверяется при старте. Остальные идут по результатам пинга
+     * (успешные, неизвестные, провалившие), чтобы urltest после первых
+     * проверок не выбирал заведомо нерабочий профиль.
      */
     private fun balanceFirst(
         profiles: List<RemoteVpnProfile>,
         activeId: String,
         pings: Map<String, Long>,
     ): List<RemoteVpnProfile> {
-        val healthy = profiles
+        val active = profiles.firstOrNull { it.id == activeId }
+        val rest = if (active == null) profiles else profiles.filterNot { it.id == active.id }
+        val healthy = rest
             .filter { (pings[it.id] ?: -1L) >= 0L }
             .sortedBy { pings[it.id] ?: Long.MAX_VALUE }
-        val unknown = profiles.filter { pings[it.id] == null }
-        val failed = profiles.filter { (pings[it.id] ?: 0L) < 0L }
-        if (healthy.isEmpty() && unknown.isEmpty()) return activeFirst(profiles, activeId)
+        val unknown = rest.filter { pings[it.id] == null }
+        val failed = rest.filter { (pings[it.id] ?: 0L) < 0L }
         return buildList {
+            if (active != null) add(active)
             addAll(healthy)
-            addAll(activeFirst(unknown, activeId))
-            addAll(activeFirst(failed, activeId))
+            addAll(unknown)
+            addAll(failed)
         }
     }
 

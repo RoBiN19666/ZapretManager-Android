@@ -900,7 +900,7 @@ class RemoteVpnTest {
     }
 
     @Test
-    fun balancePutsPingedProfilesFirstAndUsesSameTestAddress() {
+    fun balanceKeepsActiveProfileFirstEvenWithPingResults() {
         val dead = RemoteVpnProfile(
             id = "dead",
             name = "Dead",
@@ -948,7 +948,7 @@ class RemoteVpnTest {
         assertEquals(SingBoxConfig.HEALTH_TEST_URL, proxy.getString("url"))
         val tags = (0 until proxy.getJSONArray("outbounds").length())
             .map { proxy.getJSONArray("outbounds").getString(it) }
-        assertEquals(listOf("remote-healthy", "remote-unknown", "remote-dead"), tags)
+        assertEquals(listOf("remote-dead", "remote-healthy", "remote-unknown"), tags)
     }
 
     @Test

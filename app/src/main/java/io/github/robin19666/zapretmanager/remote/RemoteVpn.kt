@@ -14,6 +14,8 @@ import java.net.Inet4Address
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.Socket
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Процесс sing-box в режиме локального SOCKS-роутера.
@@ -25,7 +27,7 @@ import java.net.Socket
 object RemoteVpn {
     private const val BINARY = "libsingbox.so"
     private const val CONFIG_DIR = "remote-vpn"
-    private const val REMOTE_PROBE_TARGET = "www.gstatic.com:443"
+    private const val REMOTE_PROBE_TARGET = "1.1.1.1:443"
     private const val RESOLVE_TIMEOUT_MS = 3_000L
     private var process: Process? = null
     private var logThread: Thread? = null
@@ -61,9 +63,12 @@ object RemoteVpn {
         // 1. Короткоживущий remote-only процесс: проверяем сервер в любом режиме,
         //    не оставляя в рабочем конфиге постоянный probe-listener.
         val probePort = Ports.freePort()
+        // Проверяем именно активный профиль. urltest до первых проверок может
+        // выбрать другой сервер, и старт падает при живом активном профиле.
+        val probeSettings = settings.copy(remoteVpnBalance = false)
         val probeConfig = SingBoxConfig.buildRemoteOnly(
             context,
-            settings,
+            probeSettings,
             profiles,
             listenPort = probePort,
             dnsPort = dnsPort,
@@ -111,9 +116,10 @@ object RemoteVpn {
         val dnsPort = startDnsForwarder(settings)
 
         val probePort = Ports.freePort()
+        val probeSettings = settings.copy(remoteVpnBalance = false)
         val probeConfig = SingBoxConfig.buildRemoteOnly(
             context,
-            settings,
+            probeSettings,
             profiles,
             listenPort = probePort,
             dnsPort = dnsPort,
@@ -381,15 +387,37 @@ object RemoteVpn {
     }
 
     private fun probeRemoteTargets(socksPort: Int = listenPort): Boolean {
-        val deadline = System.currentTimeMillis() + 12_000
-        return listOf(
+        val targets = listOf(
+            "1.1.1.1",
+            "8.8.8.8",
+            "9.9.9.9",
             "www.gstatic.com",
             "www.cloudflare.com",
             "example.com",
-            "1.1.1.1",
-        ).any { target ->
-            System.currentTimeMillis() < deadline && probeSocks(target, 443, socksPort)
+        )
+        val success = AtomicBoolean(false)
+        val finished = CountDownLatch(targets.size)
+        targets.forEach { target ->
+            Thread({
+                try {
+                    if (!success.get() && probeSocks(target, 443, socksPort)) {
+                        success.set(true)
+                    }
+                } finally {
+                    finished.countDown()
+                }
+            }, "zm-remote-probe").apply {
+                isDaemon = true
+                start()
+            }
         }
+        val deadline = System.currentTimeMillis() + 12_000
+        while (System.currentTimeMillis() < deadline) {
+            if (success.get()) return true
+            if (finished.count == 0L) break
+            Thread.sleep(50)
+        }
+        return success.get()
     }
 
     private fun profileSummary(settings: AppSettings): String {
