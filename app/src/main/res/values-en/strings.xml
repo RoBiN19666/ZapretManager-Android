@@ -554,7 +554,7 @@
     <string name="vpn_auto_hint">AUTO tries byedpi first. If selected services must always use the VPN, turn AUTO off.</string>
     <string name="vpn_my_profiles">My profiles</string>
     <string name="vpn_ping_all">TCP ping all</string>
-    <string name="vpn_ping_note">Ping only shows TCP reachability of the server, not latency through the VPN. HAPP usually measures a request through the proxy, so its numbers are higher.</string>
+    <string name="vpn_ping_note">For TCP profiles, ping shows server:port reachability. For Hysteria2/QUIC it starts a temporary sing-box and measures a real connection through the selected server. HAPP usually measures a request through the proxy, so its numbers are higher.</string>
     <string name="vpn_traffic">Traffic</string>
     <string name="vpn_auto_update">Auto-update — %1$d h</string>
     <string name="vpn_make_active">Make active</string>

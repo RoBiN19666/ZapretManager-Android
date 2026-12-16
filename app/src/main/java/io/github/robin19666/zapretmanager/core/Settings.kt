@@ -28,7 +28,7 @@ data class AppSettings(
     val remoteVpnProfiles: String = "",
     /** JSON RemoteVpnSubscription: имя, URL, трафик, автообновление. */
     val remoteVpnSubscription: String = "",
-    /** JSON id профиля → последний TCP-пинг (мс, -1 = нет ответа). */
+    /** JSON id профиля → последний пинг (мс, -1 = нет ответа). */
     val remoteVpnPings: String = "",
     val remoteVpnActiveId: String = "",
     val remoteVpnBalance: Boolean = false,

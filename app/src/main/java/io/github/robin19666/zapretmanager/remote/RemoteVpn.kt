@@ -399,7 +399,8 @@ object RemoteVpn {
             ?: profiles.firstOrNull()
             ?: return "активный профиль: нет"
         return buildString {
-            append("профиль: ${active.name} | ${active.protocol}/${active.transport}")
+            append("профиль: ${active.name} | ${active.protocol}/")
+            append(if (active.usesQuic) "quic" else active.transport)
             append(if (active.reality) "/reality" else if (active.tls) "/tls" else "/plain")
             append(" | ${active.server}:${active.port}")
             append(" | sni=${active.sni}")
@@ -589,7 +590,13 @@ object RemoteVpn {
                 val ip = resolveServers(listOf(active))[host]
                 report.appendLine("DNS $host: ${ip ?: "не разрешается"}")
             }
-            report.appendLine("TCP до сервера $host:${active.port}: ${probeDirect(host, active.port)}")
+            if (active.usesQuic) {
+                report.appendLine(
+                    "Сервер $host:${active.port}: UDP/QUIC (${active.protocol}), TCP-проба не показательна",
+                )
+            } else {
+                report.appendLine("TCP до сервера $host:${active.port}: ${probeDirect(host, active.port)}")
+            }
         }
         report.appendLine("TCP через byedpi 1080: ${probeSocks("www.gstatic.com", 443, 1080)}")
         if (!dpiWanted) {

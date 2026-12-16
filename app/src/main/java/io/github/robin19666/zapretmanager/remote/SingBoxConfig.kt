@@ -219,6 +219,56 @@ object SingBoxConfig {
             .toString(2)
     }
 
+    /**
+     * Конфиг для замера задержки через отдельные профили без запуска VPN.
+     *
+     * Один SOCKS-inbound на профиль, и каждому inbound'у route-правилом
+     * назначен его remote outbound. Так можно замерить реальное соединение
+     * через Hysteria2/QUIC, у которого TCP-проба к серверу бессмысленна.
+     * DNS не нужен: адрес сервера уже разрешён вызывающим кодом, а цель
+     * замера — IP-адрес.
+     */
+    internal fun buildPing(
+        settings: AppSettings,
+        profiles: List<RemoteVpnProfile>,
+        ports: Map<String, Int>,
+        resolvedServers: Map<String, String> = emptyMap(),
+    ): String? {
+        val usable = profiles.filter { it.supportedBySingBox && ports[it.id] != null }
+        if (usable.isEmpty()) return null
+        val outbounds = JSONArray().put(
+            JSONObject()
+                .put("type", "direct")
+                .put("tag", "direct"),
+        )
+        val inbounds = JSONArray()
+        val rules = JSONArray()
+        usable.forEach { profile ->
+            val port = ports[profile.id] ?: return@forEach
+            val remoteTag = "remote-${profile.id}"
+            val inboundTag = "ping-${profile.id}"
+            outbounds.put(outbound(profile, remoteTag, settings, resolvedServers))
+            inbounds.put(socksInbound(inboundTag, port))
+            rules.put(
+                JSONObject()
+                    .put("inbound", JSONArray().put(inboundTag))
+                    .put("outbound", remoteTag),
+            )
+        }
+        if (inbounds.length() == 0) return null
+        return JSONObject()
+            .put("log", JSONObject().put("level", "warn"))
+            .put("inbounds", inbounds)
+            .put("outbounds", outbounds)
+            .put(
+                "route",
+                JSONObject()
+                    .put("final", "direct")
+                    .put("rules", rules),
+            )
+            .toString(2)
+    }
+
     fun selectedDomains(context: Context, settings: AppSettings): List<String> =
         routeGroups(context, settings).flatMap { it.domains }.distinct()
 
@@ -436,17 +486,24 @@ object SingBoxConfig {
         if (settings.remoteVpnAllowInsecure) {
             tls.put("insecure", true)
         }
-        if (profile.reality) {
-            tls.put("utls", JSONObject().put("enabled", true).put("fingerprint", profile.fingerprint))
-            tls.put(
-                "reality",
-                JSONObject()
-                    .put("enabled", true)
-                    .put("public_key", profile.publicKey)
-                    .put("short_id", profile.shortId),
-            )
-        } else if (profile.fingerprint.isNotBlank()) {
-            tls.put("utls", JSONObject().put("enabled", true).put("fingerprint", profile.fingerprint))
+        // QUIC в sing-box не умеет uTLS и Reality (поддерживается только ECH).
+        // Конфиг с ними проходит `sing-box check`, но каждое соединение падает
+        // с «unsupported usage for uTLS» — для Hysteria2/QUIC-транспорта это
+        // ломало remote outbound целиком. Fingerprint для QUIC задаёт сам
+        // sing-box (у Hysteria2 есть встроенный Chrome-parrot).
+        if (!profile.usesQuic) {
+            if (profile.reality) {
+                tls.put("utls", JSONObject().put("enabled", true).put("fingerprint", profile.fingerprint))
+                tls.put(
+                    "reality",
+                    JSONObject()
+                        .put("enabled", true)
+                        .put("public_key", profile.publicKey)
+                        .put("short_id", profile.shortId),
+                )
+            } else if (profile.fingerprint.isNotBlank()) {
+                tls.put("utls", JSONObject().put("enabled", true).put("fingerprint", profile.fingerprint))
+            }
         }
         return tls
     }

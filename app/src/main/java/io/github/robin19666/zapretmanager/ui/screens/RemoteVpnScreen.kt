@@ -269,7 +269,9 @@ fun RemoteVpnScreen(vm: ZmViewModel, onBack: () -> Unit) {
 
     fun ping(profile: RemoteVpnProfile) {
         scope.launch {
-            val ms = withContext(Dispatchers.IO) { RemoteVpnPing.tcp(profile) }
+            val ms = withContext(Dispatchers.IO) {
+                RemoteVpnPing.measure(context, settings, profile)
+            }
             val value = ms ?: -1L
             pings = pings + (profile.id to value)
             vm.saveRemotePing(profile.id, value)

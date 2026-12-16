@@ -3,6 +3,7 @@ package io.github.robin19666.zapretmanager
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import io.github.robin19666.zapretmanager.core.AppSettings
+import io.github.robin19666.zapretmanager.remote.RemoteVpnPing
 import io.github.robin19666.zapretmanager.remote.RemoteVpnProfile
 import io.github.robin19666.zapretmanager.remote.RemoteVpnStore
 import io.github.robin19666.zapretmanager.remote.SingBoxConfig
@@ -750,5 +751,150 @@ class RemoteVpnTest {
             .map { confirmedOutbounds.getJSONObject(it) }
             .first { it.optString("tag") == "remote-${profile.id}" }
         assertTrue(confirmedRemote.getJSONObject("tls").getBoolean("insecure"))
+    }
+
+    @Test
+    fun hysteria2ConfigOmitsUtlsBecauseQuicSupportsOnlyEch() {
+        val profile = RemoteVpnProfile(
+            id = "hy2",
+            name = "HY2",
+            protocol = "hysteria2",
+            server = "nh2.example.com",
+            port = 11015,
+            password = "secret",
+            tls = true,
+            sni = "nh2.example.com",
+            fingerprint = "chrome",
+            alpn = listOf("h3"),
+        )
+        assertTrue(profile.usesQuic)
+        val settings = AppSettings(remoteVpnEnabled = true, remoteVpnActiveId = "hy2", remoteVpnAuto = false)
+        val root = JSONObject(SingBoxConfig.build(context, settings, listOf(profile))!!)
+        val remote = (0 until root.getJSONArray("outbounds").length())
+            .map { root.getJSONArray("outbounds").getJSONObject(it) }
+            .first { it.optString("tag") == "remote-hy2" }
+        val tls = remote.getJSONObject("tls")
+        assertTrue(!tls.has("utls"))
+        assertTrue(!tls.has("reality"))
+        assertEquals("h3", tls.getJSONArray("alpn").getString(0))
+        assertEquals("nh2.example.com", tls.getString("server_name"))
+    }
+
+    @Test
+    fun quicTransportOmitsUtlsWhileTcpTlsKeepsIt() {
+        val quic = RemoteVpnProfile(
+            id = "quic",
+            name = "QUIC",
+            protocol = "vless",
+            server = "example.com",
+            port = 443,
+            uuid = "123e4567-e89b-12d3-a456-426614174000",
+            tls = true,
+            reality = true,
+            publicKey = "key",
+            transport = "quic",
+            fingerprint = "chrome",
+        )
+        val tcp = RemoteVpnProfile(
+            id = "tcp",
+            name = "TCP",
+            protocol = "vless",
+            server = "example.org",
+            port = 443,
+            uuid = "123e4567-e89b-12d3-a456-426614174000",
+            tls = true,
+            fingerprint = "chrome",
+        )
+        assertTrue(quic.usesQuic)
+        assertTrue(!tcp.usesQuic)
+        val settings = AppSettings(
+            remoteVpnEnabled = true,
+            remoteVpnActiveId = "tcp",
+            remoteVpnAuto = false,
+        )
+        val root = JSONObject(SingBoxConfig.build(context, settings, listOf(quic, tcp))!!)
+        val outbounds = (0 until root.getJSONArray("outbounds").length())
+            .map { root.getJSONArray("outbounds").getJSONObject(it) }
+        val quicTls = outbounds.first { it.optString("tag") == "remote-quic" }.getJSONObject("tls")
+        assertTrue(!quicTls.has("utls"))
+        assertTrue(!quicTls.has("reality"))
+        val tcpTls = outbounds.first { it.optString("tag") == "remote-tcp" }.getJSONObject("tls")
+        assertEquals("chrome", tcpTls.getJSONObject("utls").getString("fingerprint"))
+    }
+
+    @Test
+    fun pingConfigCreatesInboundPerProfileAndRoutesToItsOutbound() {
+        val hy2 = RemoteVpnProfile(
+            id = "hy2",
+            name = "HY2",
+            protocol = "hysteria2",
+            server = "nh2.example.com",
+            port = 11015,
+            password = "secret",
+            tls = true,
+            sni = "nh2.example.com",
+            fingerprint = "chrome",
+            alpn = listOf("h3"),
+        )
+        val tcp = RemoteVpnProfile(
+            id = "tcp",
+            name = "TCP",
+            protocol = "vless",
+            server = "example.org",
+            port = 443,
+            uuid = "123e4567-e89b-12d3-a456-426614174000",
+            tls = true,
+            fingerprint = "chrome",
+        )
+        val settings = AppSettings(
+            remoteVpnEnabled = true,
+            remoteVpnActiveId = "hy2",
+            remoteVpnAuto = false,
+        )
+        val root = JSONObject(
+            SingBoxConfig.buildPing(
+                settings,
+                listOf(hy2, tcp),
+                mapOf("hy2" to 21001, "tcp" to 21002),
+                resolvedServers = mapOf("nh2.example.com" to "203.0.113.7"),
+            )!!,
+        )
+
+        val inbounds = root.getJSONArray("inbounds")
+        assertEquals(2, inbounds.length())
+        val ports = (0 until inbounds.length()).associate { index ->
+            val inbound = inbounds.getJSONObject(index)
+            inbound.getString("tag") to inbound.getInt("listen_port")
+        }
+        assertEquals(21001, ports["ping-hy2"])
+        assertEquals(21002, ports["ping-tcp"])
+
+        val route = root.getJSONObject("route")
+        assertEquals("direct", route.getString("final"))
+        val rules = (0 until route.getJSONArray("rules").length())
+            .map { route.getJSONArray("rules").getJSONObject(it) }
+            .associateBy { it.getJSONArray("inbound").getString(0) }
+        assertEquals("remote-hy2", rules["ping-hy2"]?.getString("outbound"))
+        assertEquals("remote-tcp", rules["ping-tcp"]?.getString("outbound"))
+
+        val outbounds = (0 until root.getJSONArray("outbounds").length())
+            .map { root.getJSONArray("outbounds").getJSONObject(it) }
+        val hy2Outbound = outbounds.first { it.getString("tag") == "remote-hy2" }
+        assertTrue(!hy2Outbound.getJSONObject("tls").has("utls"))
+    }
+
+    @Test
+    fun tcpPingDoesNotPretendQuicProfileIsDown() {
+        val hy2 = RemoteVpnProfile(
+            id = "hy2",
+            name = "HY2",
+            protocol = "hysteria2",
+            server = "nh2.example.com",
+            port = 11015,
+            password = "secret",
+            tls = true,
+            sni = "nh2.example.com",
+        )
+        assertEquals(null, RemoteVpnPing.tcp(hy2))
     }
 }

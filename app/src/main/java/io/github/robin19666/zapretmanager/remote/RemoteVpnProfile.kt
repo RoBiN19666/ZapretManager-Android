@@ -55,6 +55,19 @@ data class RemoteVpnProfile(
             return true
         }
 
+    /**
+     * Outbound поверх QUIC. sing-box 1.14 для QUIC поддерживает только ECH из
+     * Custom TLS: `tls.utls` и `tls.reality` в таком outbound проходят
+     * `sing-box check`, но ломают каждое соединение в рантайме ошибкой
+     * «unsupported usage for uTLS». Hysteria2 всегда QUIC, плюс QUIC бывает
+     * транспортом VLESS/VMess/Trojan.
+     */
+    val usesQuic: Boolean
+        get() = protocol == "hysteria2" ||
+            protocol == "hysteria" ||
+            protocol == "tuic" ||
+            transportType(this) == "quic"
+
     fun toJson(): JSONObject = JSONObject().apply {
         put("id", id)
         put("name", name)
