@@ -49,6 +49,12 @@ object RemoteVpn {
             LogBus.w("VPN", "Remote VPN включён, но профилей нет")
             return false
         }
+        if (profiles.none { it.supportedBySingBox }) {
+            val message = "в подписке нет профилей, поддерживаемых sing-box (XHTTP/KCP не поддерживаются)"
+            LogBus.e("VPN", message)
+            saveError(context, message)
+            return false
+        }
         val resolved = resolveServers(profilesToResolve(settings, profiles, autoUsesAll = true))
         val dnsPort = startDnsForwarder(settings)
 
@@ -95,6 +101,12 @@ object RemoteVpn {
         stop(context)
         val profiles = RemoteVpnStore.profiles(settings.remoteVpnProfiles)
         if (profiles.isEmpty()) return false
+        if (profiles.none { it.supportedBySingBox }) {
+            val message = "в подписке нет профилей, поддерживаемых sing-box (XHTTP/KCP не поддерживаются)"
+            LogBus.e("VPN", message)
+            saveError(context, message)
+            return false
+        }
         val resolved = resolveServers(profilesToResolve(settings, profiles, autoUsesAll = false))
         val dnsPort = startDnsForwarder(settings)
 
@@ -523,6 +535,9 @@ object RemoteVpn {
                 .orEmpty()
         }.getOrDefault("")
 
+    /** Последняя ошибка запуска sing-box для показа в UI и журнале. */
+    fun lastError(context: Context): String = readError(context)
+
     fun diagnostics(context: Context, settings: AppSettings): String {
         listenPort = currentPort(context)
         val profiles = RemoteVpnStore.profiles(settings.remoteVpnProfiles)
@@ -555,6 +570,7 @@ object RemoteVpn {
         }
         val selected = SingBoxConfig.selectedDomains(context, settings)
         report.appendLine("Режим: $mode")
+        report.appendLine("Балансировка: ${if (settings.remoteVpnBalance) "включена" else "выключена"}")
         report.appendLine("Сервисы: ${settings.remoteVpnServices.ifBlank { "-" }}")
         report.appendLine("Свои домены: ${settings.remoteVpnDomains.ifBlank { "-" }}")
         report.appendLine("Доменов в правилах: ${selected.size}")

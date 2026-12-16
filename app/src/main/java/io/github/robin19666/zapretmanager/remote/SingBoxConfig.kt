@@ -51,8 +51,9 @@ object SingBoxConfig {
         dnsPort: Int = 0,
         resolvedServers: Map<String, String> = emptyMap(),
     ): String? {
-        val usable = profiles.filter { it.supportedBySingBox }
-        if (usable.isEmpty()) return null
+        val supported = profiles.filter { it.supportedBySingBox }
+        if (supported.isEmpty()) return null
+        val usable = activeFirst(supported, settings.remoteVpnActiveId)
         val groups = if (settings.remoteVpnAuto && !settings.remoteVpnAllTraffic) {
             routeGroups(context, settings)
         } else {
@@ -173,8 +174,9 @@ object SingBoxConfig {
         dnsPort: Int = 0,
         resolvedServers: Map<String, String> = emptyMap(),
     ): String? {
-        val usable = profiles.filter { it.supportedBySingBox }
-        if (usable.isEmpty()) return null
+        val supported = profiles.filter { it.supportedBySingBox }
+        if (supported.isEmpty()) return null
+        val usable = activeFirst(supported, settings.remoteVpnActiveId)
         val outbounds = JSONArray()
         // В per-connection режиме byedpi уже слушает 1080: он нужен DNS-серверу
         // как detour, иначе bootstrap-запрос уйдёт в route.final и зациклится.
@@ -276,6 +278,30 @@ object SingBoxConfig {
         .put("tag", tag)
         .put("listen", "127.0.0.1")
         .put("listen_port", port)
+
+    /**
+     * Ставит активный профиль первым в списке outbound'ов.
+     *
+     * urltest до завершения первых проверок выбирает первый outbound из списка
+     * (истории задержек ещё нет). Если первым окажется мёртвый сервер из
+     * подписки, стартовая TCP-проверка VPN падает, хотя активный профиль
+     * доступен. Поэтому активный профиль всегда идёт первым, а urltest уже
+     * дальше сам переключается на самый быстрый.
+     */
+    private fun activeFirst(
+        profiles: List<RemoteVpnProfile>,
+        activeId: String,
+    ): List<RemoteVpnProfile> {
+        if (activeId.isBlank()) return profiles
+        val index = profiles.indexOfFirst { it.id == activeId }
+        if (index <= 0) return profiles
+        return buildList {
+            add(profiles[index])
+            profiles.forEachIndexed { i, profile ->
+                if (i != index) add(profile)
+            }
+        }
+    }
 
     /**
      * DNS для самого sing-box.

@@ -280,7 +280,19 @@ class ByeDpiVpnService : VpnService() {
                     // ожидает, что трафик не пойдёт напрямую. Лучше честно не
                     // поднять туннель, чем показать «работает» без VPN.
                     LogBus.e("VPN", RemoteVpn.diagnostics(this, settings).take(1_500))
-                    fail("Свой VPN не запустился. Туннель не поднят, чтобы трафик не пошёл мимо VPN.")
+                    val reason = RemoteVpn.lastError(this)
+                        .lineSequence()
+                        .map { it.replace(Regex("\u001B\\[[0-9;]*m"), "").trim() }
+                        .firstOrNull { it.isNotBlank() }
+                        ?.take(240)
+                    fail(
+                        if (reason.isNullOrBlank()) {
+                            "Свой VPN не запустился. Туннель не поднят, чтобы трафик не пошёл мимо VPN."
+                        } else {
+                            "Свой VPN не запустился: $reason. " +
+                                "Туннель не поднят, чтобы трафик не пошёл мимо VPN."
+                        },
+                    )
                     return
                 }
             }

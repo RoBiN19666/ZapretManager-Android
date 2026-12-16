@@ -284,6 +284,48 @@ class RemoteVpnTest {
     }
 
     @Test
+    fun balanceModeStartsWithActiveProfile() {
+        val dead = RemoteVpnProfile(
+            id = "dead",
+            name = "Dead",
+            protocol = "vless",
+            server = "150.241.94.115",
+            port = 17477,
+            uuid = "123e4567-e89b-12d3-a456-426614174000",
+            tls = true,
+            sni = "example.com",
+        )
+        val active = dead.copy(
+            id = "active",
+            name = "Active",
+            server = "nh3.example.com",
+            port = 57821,
+        )
+        val settings = AppSettings(
+            remoteVpnEnabled = true,
+            remoteVpnAllTraffic = true,
+            remoteVpnBalance = true,
+            remoteVpnActiveId = "active",
+        )
+
+        fun firstProxyOutbound(config: String) = JSONObject(config)
+            .getJSONArray("outbounds")
+            .let { array -> (0 until array.length()).map { array.getJSONObject(it) } }
+            .first { it.optString("tag") == "proxy" }
+            .getJSONArray("outbounds")
+            .getString(0)
+
+        assertEquals(
+            "remote-active",
+            firstProxyOutbound(SingBoxConfig.build(context, settings, listOf(dead, active))!!),
+        )
+        assertEquals(
+            "remote-active",
+            firstProxyOutbound(SingBoxConfig.buildRemoteOnly(context, settings, listOf(dead, active))!!),
+        )
+    }
+
+    @Test
     fun autoUsesUrlTestWithByedpiAndRemotePerService() {
         val profile = RemoteVpnProfile(
             id = "p1",
