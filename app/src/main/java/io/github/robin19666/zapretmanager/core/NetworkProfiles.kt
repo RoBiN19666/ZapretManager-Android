@@ -46,6 +46,7 @@ data class NetworkProfile(
     val tgPort: Int = 1443,
     val tgRoute: String = "cf_proxy_ws",
     val tgMaskingDomain: String = "",
+    val vpnMode: String = NetworkVpnMode.KEEP.key,
 ) {
     fun toJson(): JSONObject = JSONObject().apply {
         put("id", id)
@@ -57,6 +58,7 @@ data class NetworkProfile(
         put("tgPort", tgPort)
         put("tgRoute", tgRoute)
         put("tgMaskingDomain", tgMaskingDomain)
+        put("vpnMode", vpnMode)
     }
 
     companion object {
@@ -70,8 +72,75 @@ data class NetworkProfile(
             tgPort = json.optInt("tgPort", 1443),
             tgRoute = json.optString("tgRoute", "cf_proxy_ws"),
             tgMaskingDomain = json.optString("tgMaskingDomain"),
+            vpnMode = NetworkVpnMode.from(json.optString("vpnMode")).key,
         )
     }
+}
+
+/**
+ * Режим «Своего VPN», привязанный к сети.
+ *
+ * KEEP оставляет VPN-настройки такими, какие они есть сейчас; остальные
+ * значения применяются при переключении сети вместе со стратегией DPI.
+ */
+enum class NetworkVpnMode(val key: String) {
+    KEEP("keep"),
+    OFF("off"),
+    AUTO("auto"),
+    SPLIT("split"),
+    ALL("all"),
+    PER_CONNECTION("per_connection");
+
+    companion object {
+        fun from(raw: String): NetworkVpnMode =
+            entries.firstOrNull { it.key == raw } ?: KEEP
+    }
+}
+
+/** Преобразование глобальных VPN-настроек в режим сети и обратно. */
+object NetworkVpnModePolicy {
+    fun fromSettings(settings: AppSettings): NetworkVpnMode = when {
+        !settings.remoteVpnEnabled -> NetworkVpnMode.OFF
+        settings.remoteVpnAllTraffic -> NetworkVpnMode.ALL
+        settings.remoteVpnPerConnection -> NetworkVpnMode.PER_CONNECTION
+        settings.remoteVpnAuto -> NetworkVpnMode.AUTO
+        else -> NetworkVpnMode.SPLIT
+    }
+
+    fun apply(mode: NetworkVpnMode, settings: AppSettings): AppSettings = when (mode) {
+        NetworkVpnMode.KEEP -> settings
+        NetworkVpnMode.OFF -> settings.copy(remoteVpnEnabled = false)
+        NetworkVpnMode.AUTO -> settings.copy(
+            remoteVpnEnabled = true,
+            remoteVpnAllTraffic = false,
+            remoteVpnAuto = true,
+            remoteVpnPerConnection = false,
+        )
+        NetworkVpnMode.SPLIT -> settings.copy(
+            remoteVpnEnabled = true,
+            remoteVpnAllTraffic = false,
+            remoteVpnAuto = false,
+            remoteVpnPerConnection = false,
+        )
+        NetworkVpnMode.ALL -> settings.copy(
+            remoteVpnEnabled = true,
+            remoteVpnAllTraffic = true,
+            remoteVpnAuto = false,
+            remoteVpnPerConnection = false,
+        )
+        NetworkVpnMode.PER_CONNECTION -> settings.copy(
+            remoteVpnEnabled = true,
+            remoteVpnAllTraffic = false,
+            remoteVpnAuto = false,
+            remoteVpnPerConnection = true,
+        )
+    }
+
+    fun vpnChanged(before: AppSettings, after: AppSettings): Boolean =
+        before.remoteVpnEnabled != after.remoteVpnEnabled ||
+            before.remoteVpnAllTraffic != after.remoteVpnAllTraffic ||
+            before.remoteVpnAuto != after.remoteVpnAuto ||
+            before.remoteVpnPerConnection != after.remoteVpnPerConnection
 }
 
 object NetworkProfiles {
@@ -191,6 +260,7 @@ object NetworkProfiles {
             tgPort = settings.tgPort,
             tgRoute = settings.tgRoute,
             tgMaskingDomain = settings.tgMaskingDomain,
+            vpnMode = NetworkVpnModePolicy.fromSettings(settings).key,
         )
     }
 
@@ -201,6 +271,7 @@ object NetworkProfiles {
         tgPort: Int,
         tgRoute: String,
         tgMaskingDomain: String,
+        vpnMode: String = NetworkVpnMode.KEEP.key,
     ): NetworkProfile = NetworkProfile(
         id = "np-" + System.currentTimeMillis().toString(16),
         label = snapshot.label,
@@ -211,6 +282,7 @@ object NetworkProfiles {
         tgPort = tgPort,
         tgRoute = tgRoute,
         tgMaskingDomain = tgMaskingDomain,
+        vpnMode = vpnMode,
     )
 }
 

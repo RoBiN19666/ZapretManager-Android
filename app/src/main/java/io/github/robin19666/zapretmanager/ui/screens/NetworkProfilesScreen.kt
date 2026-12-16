@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -23,6 +24,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -49,6 +52,8 @@ import io.github.robin19666.zapretmanager.core.NetworkInfo
 import io.github.robin19666.zapretmanager.core.NetworkProfile
 import io.github.robin19666.zapretmanager.core.NetworkProfiles
 import io.github.robin19666.zapretmanager.core.NetworkSnapshot
+import io.github.robin19666.zapretmanager.core.NetworkVpnMode
+import io.github.robin19666.zapretmanager.core.NetworkVpnModePolicy
 import io.github.robin19666.zapretmanager.core.NetworkWatcher
 import io.github.robin19666.zapretmanager.core.Settings
 import io.github.robin19666.zapretmanager.ui.ChipFlow
@@ -104,6 +109,7 @@ fun NetworkProfilesScreen(vm: ZmViewModel, onBack: () -> Unit) {
                 tgPort = current.tgPort,
                 tgRoute = current.tgRoute,
                 tgMaskingDomain = current.tgMaskingDomain,
+                vpnMode = NetworkVpnModePolicy.fromSettings(current).key,
             ),
         )
         refresh()
@@ -160,6 +166,17 @@ fun NetworkProfilesScreen(vm: ZmViewModel, onBack: () -> Unit) {
                     fontSize = 11.sp,
                     color = if (matched != null) ZmColors.accent else ZmColors.textSecondary,
                 )
+                if (matched != null) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        stringResource(
+                            R.string.np_vpn_mode_value,
+                            vpnModeLabel(NetworkVpnMode.from(matched.vpnMode)),
+                        ),
+                        fontSize = 11.sp,
+                        color = ZmColors.textSecondary,
+                    )
+                }
                 if (weakKey) {
                     Spacer(Modifier.height(6.dp))
                     Text(
@@ -259,6 +276,14 @@ fun NetworkProfilesScreen(vm: ZmViewModel, onBack: () -> Unit) {
                             fontSize = 11.sp,
                             color = ZmColors.accent,
                         )
+                        Text(
+                            stringResource(
+                                R.string.np_vpn_mode_value,
+                                vpnModeLabel(NetworkVpnMode.from(profile.vpnMode)),
+                            ),
+                            fontSize = 11.sp,
+                            color = ZmColors.textSecondary,
+                        )
                     }
                     GhostButton(stringResource(R.string.np_edit), modifier = Modifier.width(120.dp)) { pickerFor = profile }
                 }
@@ -271,6 +296,7 @@ fun NetworkProfilesScreen(vm: ZmViewModel, onBack: () -> Unit) {
             title = profile.label,
             selectedId = profile.strategyId,
             selectedCustomArgs = profile.customArgs,
+            selectedVpnMode = profile.vpnMode,
             onDismiss = { pickerFor = null },
             onPick = { strategyId ->
                 // Выбор готовой стратегии должен снимать свои аргументы: иначе
@@ -280,6 +306,13 @@ fun NetworkProfilesScreen(vm: ZmViewModel, onBack: () -> Unit) {
                     profile.copy(strategyId = strategyId, customArgs = ""),
                 )
                 pickerFor = null
+                refresh()
+            },
+            onPickVpn = { mode ->
+                val updated = profile.copy(vpnMode = mode.key)
+                NetworkProfiles.upsert(context, updated)
+                NetworkWatcher.applyVpnModeNow(context, updated)
+                pickerFor = updated
                 refresh()
             },
             onMakeFallback = {
@@ -300,18 +333,33 @@ fun NetworkProfilesScreen(vm: ZmViewModel, onBack: () -> Unit) {
 }
 
 @Composable
+private fun vpnModeLabel(mode: NetworkVpnMode): String = stringResource(
+    when (mode) {
+        NetworkVpnMode.KEEP -> R.string.np_vpn_mode_keep
+        NetworkVpnMode.OFF -> R.string.np_vpn_mode_off
+        NetworkVpnMode.AUTO -> R.string.np_vpn_mode_auto
+        NetworkVpnMode.SPLIT -> R.string.np_vpn_mode_split
+        NetworkVpnMode.ALL -> R.string.np_vpn_mode_all
+        NetworkVpnMode.PER_CONNECTION -> R.string.np_vpn_mode_per_connection
+    },
+)
+
+@Composable
 private fun StrategyPickerDialog(
     title: String,
     selectedId: String,
     selectedCustomArgs: String,
+    selectedVpnMode: String,
     onDismiss: () -> Unit,
     onPick: (String) -> Unit,
+    onPickVpn: (NetworkVpnMode) -> Unit,
     onMakeFallback: () -> Unit,
     onDelete: () -> Unit,
 ) {
     val context = LocalContext.current
     val strategies = remember { Strategies.all(context) }
     val listState = rememberLazyListState()
+    var vpnMenu by remember { mutableStateOf(false) }
     val selectedIndex = remember(strategies, selectedId) {
         strategies.indexOfFirst { it.id == selectedId }
     }
@@ -344,9 +392,44 @@ private fun StrategyPickerDialog(
                 )
             }
             Spacer(Modifier.height(8.dp))
+            Text(
+                stringResource(R.string.np_vpn_mode),
+                fontSize = 12.sp,
+                color = ZmColors.textSecondary,
+            )
+            Spacer(Modifier.height(4.dp))
+            Box {
+                GhostButton(
+                    stringResource(
+                        R.string.np_vpn_mode_value,
+                        vpnModeLabel(NetworkVpnMode.from(selectedVpnMode)),
+                    ),
+                ) { vpnMenu = true }
+                DropdownMenu(
+                    expanded = vpnMenu,
+                    onDismissRequest = { vpnMenu = false },
+                ) {
+                    NetworkVpnMode.entries.forEach { mode ->
+                        DropdownMenuItem(
+                            text = { Text(vpnModeLabel(mode), fontSize = 12.sp) },
+                            onClick = {
+                                vpnMenu = false
+                                onPickVpn(mode)
+                            },
+                        )
+                    }
+                }
+            }
+            Text(
+                stringResource(R.string.np_vpn_mode_hint),
+                fontSize = 10.sp,
+                color = ZmColors.textSecondary,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+            Spacer(Modifier.height(8.dp))
             LazyColumn(
                 state = listState,
-                modifier = Modifier.heightIn(max = 360.dp),
+                modifier = Modifier.heightIn(max = 260.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 itemsIndexed(strategies, key = { _, strategy -> strategy.id }) { _, strategy ->

@@ -1,6 +1,7 @@
 package io.github.robin19666.zapretmanager
 
 import io.github.robin19666.zapretmanager.byedpi.Strategies
+import io.github.robin19666.zapretmanager.core.NetworkVpnMode
 import io.github.robin19666.zapretmanager.core.UpdateManager
 import io.github.robin19666.zapretmanager.core.Versions
 import io.github.robin19666.zapretmanager.tgproxy.TgConfig
@@ -172,6 +173,74 @@ class NetworkProfilesTest {
             io.github.robin19666.zapretmanager.core.SwitchAction.NONE,
             watcher.decide(null, null, wifi("Home")),
         )
+    }
+
+    @Test
+    fun networkProfileKeepsVpnModeAndDefaultsToKeep() {
+        val base = profile("wifi:Home", "wifi")
+        assertEquals(
+            io.github.robin19666.zapretmanager.core.NetworkVpnMode.KEEP,
+            io.github.robin19666.zapretmanager.core.NetworkVpnMode.from(base.vpnMode),
+        )
+        val withMode = base.copy(
+            vpnMode = io.github.robin19666.zapretmanager.core.NetworkVpnMode.ALL.key,
+        )
+        val json = withMode.toJson()
+        val restored = io.github.robin19666.zapretmanager.core.NetworkProfile.fromJson(json)
+        assertEquals(
+            io.github.robin19666.zapretmanager.core.NetworkVpnMode.ALL.key,
+            restored.vpnMode,
+        )
+        json.remove("vpnMode")
+        val legacy = io.github.robin19666.zapretmanager.core.NetworkProfile.fromJson(json)
+        assertEquals(
+            io.github.robin19666.zapretmanager.core.NetworkVpnMode.KEEP,
+            io.github.robin19666.zapretmanager.core.NetworkVpnMode.from(legacy.vpnMode),
+        )
+    }
+
+    @Test
+    fun vpnModePolicyMapsGlobalModesAndAppliesOverrides() {
+        val policy = io.github.robin19666.zapretmanager.core.NetworkVpnModePolicy
+        val off = io.github.robin19666.zapretmanager.core.AppSettings(remoteVpnEnabled = false)
+        assertEquals(NetworkVpnMode.OFF, policy.fromSettings(off))
+
+        val auto = policy.apply(NetworkVpnMode.AUTO, off)
+        assertTrue(auto.remoteVpnEnabled)
+        assertTrue(auto.remoteVpnAuto)
+        assertFalse(auto.remoteVpnAllTraffic)
+        assertFalse(auto.remoteVpnPerConnection)
+        assertEquals(NetworkVpnMode.AUTO, policy.fromSettings(auto))
+
+        val all = policy.apply(NetworkVpnMode.ALL, auto)
+        assertTrue(all.remoteVpnEnabled)
+        assertTrue(all.remoteVpnAllTraffic)
+        assertFalse(all.remoteVpnAuto)
+        assertFalse(all.remoteVpnPerConnection)
+        assertEquals(NetworkVpnMode.ALL, policy.fromSettings(all))
+
+        val perConnection = policy.apply(NetworkVpnMode.PER_CONNECTION, all)
+        assertTrue(perConnection.remoteVpnEnabled)
+        assertTrue(perConnection.remoteVpnPerConnection)
+        assertFalse(perConnection.remoteVpnAllTraffic)
+        assertFalse(perConnection.remoteVpnAuto)
+        assertEquals(NetworkVpnMode.PER_CONNECTION, policy.fromSettings(perConnection))
+
+        val split = policy.apply(NetworkVpnMode.SPLIT, perConnection)
+        assertTrue(split.remoteVpnEnabled)
+        assertFalse(split.remoteVpnAuto)
+        assertFalse(split.remoteVpnAllTraffic)
+        assertFalse(split.remoteVpnPerConnection)
+        assertEquals(NetworkVpnMode.SPLIT, policy.fromSettings(split))
+
+        val disabled = policy.apply(NetworkVpnMode.OFF, auto)
+        assertFalse(disabled.remoteVpnEnabled)
+        assertEquals(NetworkVpnMode.OFF, policy.fromSettings(disabled))
+
+        val keep = policy.apply(NetworkVpnMode.KEEP, split)
+        assertEquals(split, keep)
+        assertTrue(policy.vpnChanged(off, auto))
+        assertFalse(policy.vpnChanged(split, keep))
     }
 
     @Test

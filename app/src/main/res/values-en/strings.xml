@@ -423,6 +423,15 @@
     <string name="np_no_active_network">No active network</string>
     <string name="np_ssid_ok">Wi-Fi name is available</string>
     <string name="np_ssid_limited">Without permission the profile uses the gateway</string>
+    <string name="np_vpn_mode">VPN for this network</string>
+    <string name="np_vpn_mode_value">VPN: %1$s</string>
+    <string name="np_vpn_mode_keep">Keep current</string>
+    <string name="np_vpn_mode_off">Off</string>
+    <string name="np_vpn_mode_auto">AUTO (fallback)</string>
+    <string name="np_vpn_mode_split">Selected services only</string>
+    <string name="np_vpn_mode_all">All traffic</string>
+    <string name="np_vpn_mode_per_connection">Per-connection</string>
+    <string name="np_vpn_mode_hint">The VPN mode is applied immediately for the current network and automatically when the network changes.</string>
     <string name="sl_title">Site lists</string>
     <string name="sl_sub">Domains for site checks and strategy tests. Edits are stored locally.</string>
     <string name="sl_note">Lists come from ByeByeDPI. Manually changed files are marked and can be rolled back to the original version.</string>
@@ -561,6 +570,7 @@
     <string name="vpn_per_connection">Per-connection (experimental)</string>
     <string name="vpn_per_connection_sub">TCP router tries byedpi first; if the transport stays silent, that connection is retried through the VPN</string>
     <string name="vpn_diagnose">VPN diagnostics</string>
+    <string name="vpn_network_hint">The VPN mode can switch together with the network profile (Wi-Fi/carrier).</string>
     <string name="vpn_bottom_bar">Show VPN in bottom bar</string>
     <string name="vpn_bottom_bar_sub">A separate VPN tab instead of opening it from More</string>
     <string name="tab_vpn">VPN</string>

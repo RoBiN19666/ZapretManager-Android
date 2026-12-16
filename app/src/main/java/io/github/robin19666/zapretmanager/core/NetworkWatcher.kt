@@ -63,9 +63,15 @@ object NetworkWatcher {
         runCatching { cm.registerDefaultNetworkCallback(cb) }
             .onSuccess {
                 callback = cb
-                // Не переключаем сразу при старте приложения: сначала запоминаем сеть.
-                lastSnapshot = NetworkInfo.current(app)
-                LogBus.d("Сеть", "Наблюдение запущено: ${lastSnapshot?.label}")
+                // DPI-профиль не переключаем сразу при старте: сначала запоминаем
+                // сеть. VPN-режим текущей сети применяем сразу — он не зависит от
+                // стратегии DPI и тоже привязан к профилю сети.
+                val snapshot = NetworkInfo.current(app)
+                lastSnapshot = snapshot
+                LogBus.d("Сеть", "Наблюдение запущено: ${snapshot.label}")
+                NetworkProfiles.match(NetworkProfiles.all(app), snapshot)?.let { profile ->
+                    applyVpnModeNow(app, profile)
+                }
             }
             .onFailure { LogBus.w("Сеть", "Не удалось подписаться на смену сети: ${it.message}") }
     }
@@ -141,13 +147,21 @@ object NetworkWatcher {
         val sameTg = settings.tgPort == profile.tgPort &&
             settings.tgRoute == profile.tgRoute &&
             settings.tgMaskingDomain == profile.tgMaskingDomain
-        if (sameStrategy && sameTg) {
+        val vpnSettings = NetworkVpnModePolicy.apply(
+            NetworkVpnMode.from(profile.vpnMode),
+            settings,
+        )
+        val sameVpn = !NetworkVpnModePolicy.vpnChanged(settings, vpnSettings)
+        if (sameStrategy && sameTg && sameVpn) {
             LogBus.d("Сеть", "${snapshot.label}: профиль «${profile.label}» уже активен")
             return
         }
 
-        Settings.update {
-            it.copy(
+        Settings.update { current ->
+            NetworkVpnModePolicy.apply(
+                NetworkVpnMode.from(profile.vpnMode),
+                current,
+            ).copy(
                 strategyId = profile.strategyId,
                 customArgs = profile.customArgs,
                 tgPort = profile.tgPort,
@@ -158,7 +172,7 @@ object NetworkWatcher {
         LogBus.i("Сеть", "${snapshot.label}: применён профиль «${profile.label}»")
 
         if (DpiEngine.state.value.running || DpiEngine.state.value.busy) {
-            if (!sameStrategy) restartDpi()
+            if (!sameStrategy || !sameVpn) restartDpi()
         }
         if (TgProxyController.state.value.running && !sameTg) {
             TgProxyController.restart()
@@ -169,5 +183,29 @@ object NetworkWatcher {
         // DpiEngine.restart() сам ждёт завершения процесса :native перед новым
         // стартом — иначе смена сети оставляла движок в STARTING до 35-секундной ошибки.
         DpiEngine.restart()
+    }
+
+    /**
+     * Применяет VPN-режим профиля к текущей сети, если профиль совпадает.
+     * Нужен, чтобы выбор режима в редакторе текущего профиля действовал сразу,
+     * не дожидаясь смены сети. DPI-стратегию и Telegram-параметры не трогает.
+     */
+    fun applyVpnModeNow(context: Context, profile: NetworkProfile) {
+        val snapshot = NetworkInfo.current(context)
+        val matched = NetworkProfiles.match(NetworkProfiles.all(context), snapshot) ?: return
+        if (matched.id != profile.id) return
+        val settings = Settings.current()
+        val target = NetworkVpnModePolicy.apply(
+            NetworkVpnMode.from(profile.vpnMode),
+            settings,
+        )
+        if (!NetworkVpnModePolicy.vpnChanged(settings, target)) return
+        Settings.update { current ->
+            NetworkVpnModePolicy.apply(NetworkVpnMode.from(profile.vpnMode), current)
+        }
+        LogBus.i("Сеть", "${snapshot.label}: применён VPN-режим «${profile.vpnMode}»")
+        if (DpiEngine.state.value.running || DpiEngine.state.value.busy) {
+            DpiEngine.restart()
+        }
     }
 }

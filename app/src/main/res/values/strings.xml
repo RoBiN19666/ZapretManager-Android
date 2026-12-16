@@ -423,6 +423,15 @@
     <string name="np_no_active_network">Нет активной сети</string>
     <string name="np_ssid_ok">Имя Wi-Fi доступно</string>
     <string name="np_ssid_limited">Без разрешения профиль будет по шлюзу</string>
+    <string name="np_vpn_mode">VPN для этой сети</string>
+    <string name="np_vpn_mode_value">VPN: %1$s</string>
+    <string name="np_vpn_mode_keep">Не менять</string>
+    <string name="np_vpn_mode_off">Выключен</string>
+    <string name="np_vpn_mode_auto">AUTO (подстраховка)</string>
+    <string name="np_vpn_mode_split">Только выбранные сервисы</string>
+    <string name="np_vpn_mode_all">Весь трафик</string>
+    <string name="np_vpn_mode_per_connection">Per-connection</string>
+    <string name="np_vpn_mode_hint">Режим VPN применяется сразу для текущей сети и автоматически при смене сети.</string>
     <string name="sl_title">Списки сайтов</string>
     <string name="sl_sub">Домены для проверки сайтов и теста стратегий. Правки сохраняются локально.</string>
     <string name="sl_note">Списки приходят из ByeByeDPI. Изменённые вручную файлы помечаются, их можно откатить к исходной версии.</string>
@@ -561,6 +570,7 @@
     <string name="vpn_per_connection">На каждое соединение (экспериментально)</string>
     <string name="vpn_per_connection_sub">TCP-роутер сначала пробует byedpi; если транспорт молчит — переключает это соединение на VPN</string>
     <string name="vpn_diagnose">Диагностика VPN</string>
+    <string name="vpn_network_hint">Режим VPN может переключаться вместе с профилем сети (Wi-Fi/оператор).</string>
     <string name="vpn_bottom_bar">Показывать VPN в нижнем меню</string>
     <string name="vpn_bottom_bar_sub">Отдельная вкладка «VPN» вместо входа через «Ещё»</string>
     <string name="tab_vpn">VPN</string>

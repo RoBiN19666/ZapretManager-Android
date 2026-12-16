@@ -438,6 +438,12 @@ fun RemoteVpnScreen(vm: ZmViewModel, onBack: () -> Unit) {
                     fontSize = 11.sp,
                     color = if (portUp) ZmColors.accent else ZmColors.textSecondary,
                 )
+                Text(
+                    stringResource(R.string.vpn_network_hint),
+                    fontSize = 10.sp,
+                    color = ZmColors.textSecondary,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
                 Spacer(Modifier.height(6.dp))
                 GhostButton(
                     stringResource(R.string.vpn_diagnose),
