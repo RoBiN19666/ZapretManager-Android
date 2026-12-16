@@ -384,13 +384,6 @@ class ByeDpiVpnService : VpnService() {
                 }
             }
         }
-        // Настоящий «весь трафик через VPN» не должен пропускать мимо себя
-        // даже то, для чего нет маршрута (например, IPv6 при выключенной
-        // опции). Блокировка допустима только когда в VPN идут все приложения:
-        // при раздельном туннелировании остальные приложения должны сохранить сеть.
-        if (remoteFull && settings.splitMode == SplitMode.ALL) {
-            runCatching { builder.setBlocking(true) }
-        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             builder.setMetered(false)
         }
@@ -400,27 +393,31 @@ class ByeDpiVpnService : VpnService() {
 
     private fun awaitSocks(): Boolean {
         val deadline = System.currentTimeMillis() + SOCKS_READY_TIMEOUT_MS
-        var badListener = false
+        var badSince = 0L
         while (System.currentTimeMillis() < deadline) {
             if (stopping) return false
             if (!Native.isByedpiRunning()) return false
             try {
                 Socket().use { socket ->
                     socket.connect(InetSocketAddress(SOCKS_HOST, SOCKS_PORT), 250)
-                    if (!Native.isByedpiListeningOnLoopback(SOCKS_PORT)) {
-                        badListener = true
-                    } else {
-                        return true
-                    }
                 }
             } catch (_: Exception) {
                 Thread.sleep(120)
+                continue
             }
-            if (badListener) {
+            if (Native.isByedpiListeningOnLoopback(SOCKS_PORT)) return true
+            // Сокет уже слушает, но server_fd мог ещё не успеть заполниться
+            // (byedpi вызывает listen() до start_event_loop()). Несколько
+            // повторов переживают эту гонку; чужой listener остаётся ошибкой.
+            val now = System.currentTimeMillis()
+            if (badSince == 0L) {
+                badSince = now
+            } else if (now - badSince >= 1_500) {
                 throw IllegalStateException(
                     "Порт $SOCKS_PORT занят или byedpi слушает не только localhost",
                 )
             }
+            Thread.sleep(120)
         }
         return false
     }

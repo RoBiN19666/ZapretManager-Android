@@ -74,7 +74,6 @@ import io.github.robin19666.zapretmanager.remote.RemoteVpnProfile
 import io.github.robin19666.zapretmanager.remote.RemoteVpnStore
 import io.github.robin19666.zapretmanager.remote.RemoteVpnSubscription
 import io.github.robin19666.zapretmanager.remote.RemoteVpnSubscriptionHeaders
-import io.github.robin19666.zapretmanager.remote.SingBoxConfig
 import io.github.robin19666.zapretmanager.ui.ChipFlow
 import io.github.robin19666.zapretmanager.ui.GhostButton
 import io.github.robin19666.zapretmanager.ui.LocalNavBarInset
@@ -283,22 +282,28 @@ fun RemoteVpnScreen(vm: ZmViewModel, onBack: () -> Unit) {
         busy = true
         scope.launch {
             val result = withContext(Dispatchers.IO) {
-                val ports = ArrayList<Int?>()
+                val ports = LinkedHashSet<Int?>()
                 ports += null
                 if (Ports.isListening(1080)) ports += 1080
-                if (Ports.isListening(SingBoxConfig.LISTEN_PORT)) ports += SingBoxConfig.LISTEN_PORT
-                var last: Any = ImportFailure("нет попыток")
+                // Рабочий порт sing-box выбирается динамически; 2080 — только
+                // значение по умолчанию и почти никогда не слушается.
+                val singboxPort = RemoteVpn.currentPort(context)
+                if (Ports.isListening(singboxPort)) ports += singboxPort
+                val failures = ArrayList<String>()
                 for (port in ports) {
                     val attempt = fetchSubscription(url, port)
                     if (attempt is FetchedSubscription) return@withContext attempt
-                    last = attempt
+                    val message = (attempt as ImportFailure).message
+                    failures += message
                     LogBus.w(
                         "VPN",
                         "подписка${if (port != null) " через $port" else " напрямую"}: " +
-                            (attempt as ImportFailure).message,
+                            message,
                     )
                 }
-                last
+                ImportFailure(
+                    failures.distinct().joinToString("\n").ifBlank { "нет попыток" },
+                )
             }
             busy = false
             val net = networkType(context)

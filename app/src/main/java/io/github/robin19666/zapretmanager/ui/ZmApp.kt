@@ -79,15 +79,15 @@ import io.github.robin19666.zapretmanager.R
  * Порядок экранов слева направо для направленных переходов.
  * Вкладки идут с шагом 10, вложенная страница — +1 (углубление).
  */
-private fun screenDepth(route: String, section: String?): Int = when (route) {
+internal fun screenDepth(route: String, section: String?): Int = when (route) {
     "dash" -> 0
     "strategies" -> 10
     "autotune" -> 11
-    "telegram" -> 20
-    "vpn" -> 25
-    "settings" -> 30 + if (section != null) 1 else 0
-    "diagnostics", "lists", "sitecheck", "network", "hosts" -> 31
-    else -> 30
+    "vpn" -> 20
+    "telegram" -> 30
+    "settings" -> 40 + if (section != null) 1 else 0
+    "diagnostics", "lists", "sitecheck", "network", "hosts" -> 41
+    else -> 40
 }
 
 /** Вкладки нижнего меню: подписи берутся из ресурсов, чтобы их можно было переводить. */

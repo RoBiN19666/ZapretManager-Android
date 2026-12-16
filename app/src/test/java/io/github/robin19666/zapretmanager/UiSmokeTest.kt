@@ -17,6 +17,7 @@ import androidx.compose.material3.Text
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
 import io.github.robin19666.zapretmanager.ui.ZmViewModel
+import io.github.robin19666.zapretmanager.ui.screenDepth
 import io.github.robin19666.zapretmanager.ui.screens.RemoteVpnScreen
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -38,6 +39,15 @@ class UiSmokeTest {
 
     @get:Rule
     val rule = createComposeRule()
+
+    @Test
+    fun bottomTabDepthOrderMatchesVisibleMenu() {
+        val routes = listOf("dash", "strategies", "vpn", "telegram", "settings")
+        assertEquals(
+            listOf(0, 10, 20, 30, 40),
+            routes.map { screenDepth(it, null) },
+        )
+    }
 
     @Test
     fun remoteVpnScreenRendersInsteadOfBlankPage() {

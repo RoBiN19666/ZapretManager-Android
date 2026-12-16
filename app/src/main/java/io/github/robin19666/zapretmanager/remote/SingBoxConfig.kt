@@ -89,15 +89,24 @@ object SingBoxConfig {
         val route = JSONObject()
             .put("final", if (settings.remoteVpnAllTraffic) "proxy" else "byedpi")
         val rules = JSONArray()
-        // В режиме «весь трафик через VPN» DNS тоже обязан идти через VPN, иначе
-        // имена доменов утекают провайдеру мимо туннеля. В split/AUTO DNS остаётся
-        // на byedpi: там большая часть трафика и так идёт напрямую.
-        val dnsOutbound = if (settings.remoteVpnAllTraffic) "proxy" else BYEDPI_TAG
-        rules.put(
-            JSONObject()
-                .put("port", 53)
-                .put("outbound", dnsOutbound),
-        )
+        // В режиме «весь трафик через VPN» DNS нельзя отправлять внешнему
+        // резолверу мимо туннеля. При этом UDP через VPN-сервер поддерживают не
+        // все, поэтому запросы перехватываются sing-box и уходят DoH по TCP через
+        // proxy. В split/AUTO DNS остаётся на byedpi: там большая часть трафика
+        // и так идёт напрямую.
+        if (settings.remoteVpnAllTraffic) {
+            rules.put(
+                JSONObject()
+                    .put("port", 53)
+                    .put("action", "hijack-dns"),
+            )
+        } else {
+            rules.put(
+                JSONObject()
+                    .put("port", 53)
+                    .put("outbound", BYEDPI_TAG),
+            )
+        }
         // hev отдаёт в SOCKS уже IP, поэтому domain_suffix без sniff не
         // срабатывает: весь трафик уходил в final=byedpi. Sniff вытаскивает
         // SNI/Host из TLS/HTTP и только после этого применяет доменные правила.
@@ -145,7 +154,7 @@ object SingBoxConfig {
 
         val root = JSONObject()
             .put("log", JSONObject().put("level", "warn"))
-            .put("dns", dns(settings, dnsPort))
+            .put("dns", dns(settings, dnsPort, viaProxy = settings.remoteVpnAllTraffic))
             .put("inbounds", inbounds)
             .put("outbounds", outbounds)
             .put("route", route)
@@ -271,33 +280,41 @@ object SingBoxConfig {
     /**
      * DNS для самого sing-box.
      *
+     * В full-VPN ([viaProxy]) используется DoH по TCP через remote-outbound:
+     * запросы не покидают туннель и работают даже без UDP на VPN-сервере.
      * Если приложение подняло локальный [DnsForwarder] (dnsPort > 0), sing-box
      * ходит в 127.0.0.1 — форвардер сам перебирает несколько upstream'ов и умеет
      * failover. Если форвардер не поднялся, остаётся прежний DoH через byedpi:
      * IP-адрес не требует резолвера, а TCP/443 обычно проходит.
      */
-    private fun dns(settings: AppSettings, dnsPort: Int): JSONObject {
-        val server = if (dnsPort > 0) {
-            JSONObject()
+    private fun dns(settings: AppSettings, dnsPort: Int, viaProxy: Boolean = false): JSONObject {
+        val server = when {
+            // В full-VPN DoH идёт через proxy: это TCP, поэтому работает даже
+            // там, где VPN-сервер не пропускает UDP, и не даёт DNS утечь наружу.
+            viaProxy -> dohServer(settings, "proxy")
+            dnsPort > 0 -> JSONObject()
                 .put("type", "udp")
                 .put("tag", DNS_TAG)
                 .put("server", "127.0.0.1")
                 .put("server_port", dnsPort)
-        } else {
-            val address = settings.vpnDns
-                .split(',', ' ', '\n')
-                .map { normalizeServerHost(it) }
-                .firstOrNull { isNumericHost(it) }
-                ?: DNS_FALLBACK
-            JSONObject()
-                .put("type", "https")
-                .put("tag", DNS_TAG)
-                .put("server", address)
-                .put("detour", BYEDPI_TAG)
+            else -> dohServer(settings, BYEDPI_TAG)
         }
         return JSONObject()
             .put("strategy", "prefer_ipv4")
             .put("servers", JSONArray().put(server))
+    }
+
+    private fun dohServer(settings: AppSettings, detour: String): JSONObject {
+        val address = settings.vpnDns
+            .split(',', ' ', '\n')
+            .map { normalizeServerHost(it) }
+            .firstOrNull { isNumericHost(it) }
+            ?: DNS_FALLBACK
+        return JSONObject()
+            .put("type", "https")
+            .put("tag", DNS_TAG)
+            .put("server", address)
+            .put("detour", detour)
     }
 
     /** IPv6-литералы Java URI может вернуть в скобках; sing-box ждёт без них. */

@@ -249,7 +249,7 @@ class RemoteVpnTest {
     }
 
     @Test
-    fun fullVpnRoutesDnsThroughRemote() {
+    fun fullVpnHijacksDnsToDohThroughRemote() {
         val profile = RemoteVpnProfile(
             id = "p1",
             name = "Test",
@@ -266,14 +266,21 @@ class RemoteVpnTest {
             remoteVpnAuto = false,
             remoteVpnActiveId = "p1",
         )
-        val root = JSONObject(SingBoxConfig.build(context, settings, listOf(profile))!!)
+        val root = JSONObject(
+            SingBoxConfig.build(context, settings, listOf(profile), dnsPort = 5353)!!,
+        )
         val route = root.getJSONObject("route")
         assertEquals("proxy", route.getString("final"))
         val rules = route.getJSONArray("rules")
         val dnsRule = (0 until rules.length())
             .map { rules.getJSONObject(it) }
-            .first { it.optInt("port", -1) == 53 }
-        assertEquals("proxy", dnsRule.getString("outbound"))
+            .first { it.optString("action") == "hijack-dns" }
+        assertEquals(53, dnsRule.getInt("port"))
+        assertTrue(!dnsRule.has("outbound"))
+        val dnsServer = root.getJSONObject("dns").getJSONArray("servers").getJSONObject(0)
+        assertEquals("https", dnsServer.getString("type"))
+        assertEquals("proxy", dnsServer.getString("detour"))
+        assertEquals("1.1.1.1", dnsServer.getString("server"))
     }
 
     @Test
