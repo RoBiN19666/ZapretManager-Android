@@ -258,7 +258,7 @@ class ByeDpiVpnService : VpnService() {
             var remoteStarted = false
             var smartStarted = false
             if (settings.remoteVpnEnabled) {
-                if (settings.remoteVpnPerConnection) {
+                if (SmartProxy.usesRouter(settings)) {
                     remoteStarted = RemoteVpn.startRemoteOnly(this, settings)
                     if (remoteStarted) {
                         smartStarted = SmartProxy.start(
@@ -267,7 +267,7 @@ class ByeDpiVpnService : VpnService() {
                             remotePort = RemoteVpn.listenPort,
                         )
                         if (!smartStarted) {
-                            LogBus.w("VPN", "per-connection роутер не стартовал — возвращаю AUTO")
+                            LogBus.w("VPN", "роутер отказоустойчивости не стартовал — возвращаю обычный режим")
                             RemoteVpn.stop(this)
                             remoteStarted = RemoteVpn.startFromSettings(this, settings)
                         }
@@ -336,7 +336,7 @@ class ByeDpiVpnService : VpnService() {
                     break
                 }
                 if (smartStarted && !SmartProxy.isRunning()) {
-                    if (!stopping) fail("per-connection роутер завершился")
+                    if (!stopping) fail("роутер отказоустойчивости завершился")
                     break
                 }
                 if (remoteStarted && !RemoteVpn.isRunning()) {

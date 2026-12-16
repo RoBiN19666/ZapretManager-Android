@@ -12,6 +12,7 @@ import java.net.Socket
 import java.util.concurrent.atomic.AtomicBoolean
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -33,6 +34,30 @@ class SmartProxyTest {
     }
 
     @Test
+    fun autoModeUsesPerConnectionRouterUnlessAllTraffic() {
+        assertTrue(
+            SmartProxy.usesRouter(
+                AppSettings(remoteVpnEnabled = true, remoteVpnAuto = true, remoteVpnAllTraffic = false),
+            ),
+        )
+        assertFalse(
+            SmartProxy.usesRouter(
+                AppSettings(remoteVpnEnabled = true, remoteVpnAuto = true, remoteVpnAllTraffic = true),
+            ),
+        )
+        assertTrue(
+            SmartProxy.usesRouter(
+                AppSettings(remoteVpnEnabled = true, remoteVpnAuto = false, remoteVpnPerConnection = true),
+            ),
+        )
+        assertFalse(
+            SmartProxy.usesRouter(
+                AppSettings(remoteVpnEnabled = true, remoteVpnAuto = false, remoteVpnPerConnection = false),
+            ),
+        )
+    }
+
+    @Test
     fun fallsBackToRemoteWhenByedpiAcceptsButStaysSilent() {
         fakeSocks(31080, delayMs = 5_000, response = null)
         fakeSocks(32080, delayMs = 0, response = "REMOTE".toByteArray())
@@ -40,7 +65,6 @@ class SmartProxyTest {
             remoteVpnEnabled = true,
             remoteVpnServices = "YouTube",
             remoteVpnAuto = true,
-            remoteVpnPerConnection = true,
         )
         assertTrue(
             SmartProxy.start(

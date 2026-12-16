@@ -594,7 +594,7 @@ object RemoteVpn {
         val mode = when {
             settings.remoteVpnAllTraffic -> "весь трафик → VPN"
             settings.remoteVpnPerConnection -> "per-connection: byedpi → VPN"
-            settings.remoteVpnAuto -> "AUTO: byedpi → VPN"
+            settings.remoteVpnAuto -> "AUTO: byedpi → VPN (на соединение)"
             else -> "split: выбранные сервисы/домены → VPN"
         }
         val selected = SingBoxConfig.selectedDomains(context, settings)
@@ -607,7 +607,7 @@ object RemoteVpn {
             report.appendLine("Внимание: не выбран ни один сервис/домен — VPN в split не используется")
         }
         if (settings.remoteVpnAuto && !settings.remoteVpnAllTraffic) {
-            report.appendLine("AUTO сначала пробует byedpi; для гарантированного VPN выключи AUTO")
+            report.appendLine("AUTO пробует byedpi на каждом соединении; для гарантированного VPN выключи AUTO")
         }
         val active = profiles.filter { it.supportedBySingBox }
             .firstOrNull { it.id == settings.remoteVpnActiveId }

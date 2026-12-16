@@ -38,6 +38,18 @@ object SmartProxy {
     private enum class Mode { AUTO, STATIC, ALL }
     private enum class Route { BYEDPI, REMOTE, AUTO }
 
+    /**
+     * Нужно ли поднимать per-connection роутер.
+     *
+     * AUTO и явный per-connection теперь обслуживает один и тот же SmartProxy:
+     * для выбранных сервисов каждое TCP-соединение сначала пробует byedpi, а
+     * при сбое переключается на VPN. В режиме «весь трафик» AUTO не нужен —
+     * там всё уже идёт через remote.
+     */
+    fun usesRouter(settings: AppSettings): Boolean =
+        settings.remoteVpnPerConnection ||
+            (settings.remoteVpnAuto && !settings.remoteVpnAllTraffic)
+
     private data class Target(val host: String, val port: Int)
     private data class Sniff(val host: String?, val bytes: ByteArray)
     private data class UdpTarget(val host: String, val port: Int, val data: ByteArray)

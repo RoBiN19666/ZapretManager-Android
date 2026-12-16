@@ -559,8 +559,8 @@
     <string name="vpn_save">Save</string>
     <string name="vpn_cancel">Cancel</string>
     <string name="vpn_auto">byedpi first, VPN on failure</string>
-    <string name="vpn_auto_sub">byedpi is checked per service; remote is used only when the check fails</string>
-    <string name="vpn_auto_hint">AUTO tries byedpi first. If selected services must always use the VPN, turn AUTO off.</string>
+    <string name="vpn_auto_sub">byedpi per connection for selected services; VPN on failure</string>
+    <string name="vpn_auto_hint">AUTO switches only failing connections to the VPN. If selected services must always use the VPN, turn AUTO off.</string>
     <string name="vpn_my_profiles">My profiles</string>
     <string name="vpn_ping_all">TCP ping all</string>
     <string name="vpn_ping_note">For TCP profiles, ping shows server:port reachability. For Hysteria2/QUIC it starts a temporary sing-box and measures a real connection through the selected server. HAPP usually measures a request through the proxy, so its numbers are higher.</string>
